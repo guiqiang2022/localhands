@@ -98,6 +98,19 @@ export const reviewCreateSchema = z
 
 export type ReviewCreateInput = z.infer<typeof reviewCreateSchema>;
 
+export const bookingActionSchema = z.discriminatedUnion("action", [
+  z
+    .object({
+      action: z.literal("confirm"),
+      arrivalTime: z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/),
+    })
+    .strict(),
+  z.object({ action: z.literal("decline") }).strict(),
+  z.object({ action: z.literal("cancel") }).strict(),
+]);
+
+export type BookingActionInput = z.infer<typeof bookingActionSchema>;
+
 export function validateProviderInput(input: unknown): ProviderProfileInput {
   return providerProfileSchema.parse(input);
 }

@@ -1,6 +1,10 @@
+import { DateTime } from "luxon";
 import {
   bookablePeriods,
+  candidateArrivalTimes,
   isBookingDateAllowed,
+  periodBounds,
+  validateArrivalTime,
   windowForDate,
 } from "@/lib/domain/availability";
 import type { CategoryId } from "@/lib/domain/categories";
@@ -10,7 +14,10 @@ import type {
   Period,
   TimeWindow,
 } from "@/lib/domain/types";
-import type { BookingCreateInput } from "@/lib/domain/validation";
+import type {
+  BookingActionInput,
+  BookingCreateInput,
+} from "@/lib/domain/validation";
 import { bookingClockConfig } from "./availability-service";
 import { getAdminDb } from "./firebase-admin";
 import { getDefaultGeocoder } from "./geocoder";
@@ -74,6 +81,13 @@ export interface BookingView {
   contact: BookingContact;
   createdAt: string | null;
   updatedAt: string | null;
+  arrivalOptions: string[];
+  canConfirm: boolean;
+  canDecline: boolean;
+  canCancel: boolean;
+  canReview: boolean;
+  reviewed: boolean;
+  expired: boolean;
 }
 
 function isoDate(value: unknown): string | null {
@@ -103,6 +117,13 @@ export function toBookingView(id: string, data: BookingRecord): BookingView {
     contact: data.contact,
     createdAt: isoDate(data.createdAt),
     updatedAt: isoDate(data.updatedAt),
+    arrivalOptions: [],
+    canConfirm: false,
+    canDecline: false,
+    canCancel: false,
+    canReview: false,
+    reviewed: false,
+    expired: false,
   };
 }
 
@@ -229,19 +250,181 @@ export async function createBooking(
   return { bookingId: bookingRef.id };
 }
 
+export async function transitionBooking(
+  actorId: string,
+  bookingId: string,
+  input: BookingActionInput,
+  now: Date = new Date(),
+): Promise<void> {
+  const db = getAdminDb();
+  const { timeZone } = bookingClockConfig();
+  const bookingRef = db.collection("bookings").doc(bookingId);
+
+  await db.runTransaction(async (transaction) => {
+    const snapshot = await transaction.get(bookingRef);
+    if (!snapshot.exists) throw new ApiError("NOT_FOUND", 404);
+    const booking = snapshot.data() as BookingRecord;
+    const bounds = periodBounds(booking.date, booking.period, timeZone);
+
+    if (input.action === "confirm") {
+      if (actorId !== booking.providerId) {
+        throw new ApiError("FORBIDDEN", 403);
+      }
+      if (booking.status !== "pending") {
+        throw new ApiError("INVALID_TRANSITION", 409);
+      }
+      if (now.getTime() >= bounds.end.getTime()) {
+        throw new ApiError("BOOKING_EXPIRED", 409);
+      }
+
+      const hasFutureArrival = candidateArrivalTimes(
+        booking.availabilitySnapshot,
+        booking.period,
+      ).some((time) => {
+        const instant = DateTime.fromISO(`${booking.date}T${time}`, {
+          zone: timeZone,
+        });
+        return instant.isValid && instant.toMillis() > now.getTime();
+      });
+      if (!hasFutureArrival) {
+        throw new ApiError("NO_ARRIVAL_TIME_LEFT", 409);
+      }
+
+      const arrivalError = validateArrivalTime(
+        booking.date,
+        booking.period,
+        booking.availabilitySnapshot,
+        input.arrivalTime,
+        now,
+        timeZone,
+      );
+      if (arrivalError) {
+        throw new ApiError(
+          arrivalError,
+          arrivalError === "BOOKING_EXPIRED" ? 409 : 400,
+          "arrivalTime",
+        );
+      }
+
+      transaction.update(bookingRef, {
+        status: "confirmed",
+        arrivalTime: input.arrivalTime,
+        confirmedAt: now,
+        updatedAt: now,
+      });
+      return;
+    }
+
+    if (input.action === "decline") {
+      if (actorId !== booking.providerId) {
+        throw new ApiError("FORBIDDEN", 403);
+      }
+      if (booking.status !== "pending") {
+        throw new ApiError("INVALID_TRANSITION", 409);
+      }
+      if (now.getTime() >= bounds.end.getTime()) {
+        throw new ApiError("BOOKING_EXPIRED", 409);
+      }
+      transaction.update(bookingRef, {
+        status: "declined",
+        declinedAt: now,
+        updatedAt: now,
+      });
+      transaction.delete(
+        db
+          .collection("slotLocks")
+          .doc(slotLockId(booking.providerId, booking.date, booking.period)),
+      );
+      transaction.delete(
+        db
+          .collection("bookerLocks")
+          .doc(bookerLockId(booking.bookerId, booking.date, booking.period)),
+      );
+      return;
+    }
+
+    if (actorId !== booking.bookerId) {
+      throw new ApiError("FORBIDDEN", 403);
+    }
+    if (booking.status !== "pending") {
+      throw new ApiError("INVALID_TRANSITION", 409);
+    }
+    if (now.getTime() >= bounds.start.getTime()) {
+      throw new ApiError("CANCEL_TOO_LATE", 409);
+    }
+    transaction.update(bookingRef, {
+      status: "cancelled",
+      cancelledAt: now,
+      updatedAt: now,
+    });
+    transaction.delete(
+      db
+        .collection("slotLocks")
+        .doc(slotLockId(booking.providerId, booking.date, booking.period)),
+    );
+    transaction.delete(
+      db
+        .collection("bookerLocks")
+        .doc(bookerLockId(booking.bookerId, booking.date, booking.period)),
+    );
+  });
+}
+
 export async function listBookings(
   uid: string,
   role: "booker" | "provider",
+  now: Date = new Date(),
 ): Promise<BookingView[]> {
+  const db = getAdminDb();
+  const { timeZone } = bookingClockConfig();
   const field = role === "booker" ? "bookerId" : "providerId";
-  const snapshot = await getAdminDb()
-    .collection("bookings")
-    .where(field, "==", uid)
-    .get();
+  const snapshot = await db.collection("bookings").where(field, "==", uid).get();
 
-  return snapshot.docs
-    .map((doc) => toBookingView(doc.id, doc.data() as BookingRecord))
-    .sort(
+  const views = await Promise.all(
+    snapshot.docs.map(async (doc) => {
+      const booking = doc.data() as BookingRecord;
+      const bounds = periodBounds(booking.date, booking.period, timeZone);
+      const expired =
+        booking.status === "pending" && now.getTime() >= bounds.end.getTime();
+      const pendingOpen = booking.status === "pending" && !expired;
+
+      let arrivalOptions: string[] = [];
+      if (role === "provider" && pendingOpen) {
+        arrivalOptions = candidateArrivalTimes(
+          booking.availabilitySnapshot,
+          booking.period,
+        ).filter((time) => {
+          const instant = DateTime.fromISO(`${booking.date}T${time}`, {
+            zone: timeZone,
+          });
+          return instant.isValid && instant.toMillis() > now.getTime();
+        });
+      }
+
+      const review = await db.collection("reviews").doc(doc.id).get();
+      const reviewed = review.exists;
+      return {
+        ...toBookingView(doc.id, booking),
+        arrivalOptions,
+        canConfirm:
+          role === "provider" && pendingOpen && arrivalOptions.length > 0,
+        canDecline: role === "provider" && pendingOpen,
+        canCancel:
+          role === "booker" &&
+          booking.status === "pending" &&
+          now.getTime() < bounds.start.getTime(),
+        canReview:
+          role === "booker" &&
+          booking.status === "confirmed" &&
+          now.getTime() >= bounds.end.getTime() &&
+          !reviewed,
+        reviewed,
+        expired,
+      } satisfies BookingView;
+    }),
+  );
+
+  return views.sort(
       (a, b) =>
         b.date.localeCompare(a.date) ||
         (b.createdAt ?? "").localeCompare(a.createdAt ?? ""),

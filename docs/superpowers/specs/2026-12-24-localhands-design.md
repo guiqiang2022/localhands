@@ -84,7 +84,7 @@ LocalHands 是一个双语、按地理位置发现邻里服务的预订平台。
 - **提供者 Provider**：任何登录账户完成服务资料即成为提供者，不审核。`providers/{uid}` 存在即代表是提供者。
 - 同一账户可以同时预订别人和为别人服务。“提供者视角”和“预订视角”是仪表盘的两个区域，不是互斥的账户类型。
 - **访客**：可看落地页、搜索、提供者公开详情和评价；点击预订/发布服务先登录，登录后回到原路径。
-- 提供者的公开信息不包含其登录邮箱、精确家庭地址、坐标。精确坐标和地址只在服务端用于计算距离/半径，受保护的 API 仅返回距离数字。
+- 提供者的公开信息不包含其登录邮箱、精确家庭地址、坐标。精确坐标和地址只在服务端用于计算距离/半径，受保护的 API 仅返回距离数字。**v1 不承诺抵抗距离三角定位**：反复用不同地址搜索仍可能逼近坐标；这里只保证不直接泄露记录中的地址和坐标，不把它宣传为位置匿名。
 - 预订联系方式（预订者姓名、邮箱、电话、服务地址、门牌号/单元号）仅预订者和该单提供者可通过受认证 API 读取；不会出现在搜索响应里。
 
 ## 6. 核心业务规则
@@ -92,7 +92,7 @@ LocalHands 是一个双语、按地理位置发现邻里服务的预订平台。
 ### 6.1 服务资料
 
 - 类别从预定义列表选：`cleaning`（居家清洁）、`handyman`（维修安装）、`gardening`（园艺绿化）、`moving`（搬运帮手）、`painting`（粉刷修补）、`pet-care`（宠物照看）、`tutoring`（课业辅导）、`beauty`（美发美甲）、`cooking`（私厨上门）、`other`（自定义/其他）。
-- `serviceTitle` 必填（2–80 字符）；`description` 必填（10–600 字符，即“简单描述”但足够让预订者理解服务）。
+- `serviceTitle` 必填（2–80 字符）；`description` 必填（10–600 字符，即“简单描述”但足够让预订者理解服务）。`category === "other"` 时 `customCategory` 必填（2–40 字符），对外展示并参与关键词搜索；预定义类别时留空。
 - `priceCents` 为整数且 1–10,000,000（即 0.01–100,000 元），保存 `currency: "CAD"`（默认市场为加拿大，可改配置）；前端按 locale 用 `Intl.NumberFormat` 显示。
 - `workPhoto` 新建时必填，恰好一张；可替换。JPEG/PNG/WebP，最大 5 MB。图片存 Cloud Storage，Firestore 只存受控对象路径，API 返回图片代理 URL。
 - 一个提供者只维护一个服务资料；修改会立即影响后续搜索和预订，但不改动已存在预订里的快照。
@@ -105,7 +105,8 @@ LocalHands 是一个双语、按地理位置发现邻里服务的预订平台。
 - 预订者搜索：地址或邮编必填 → 服务器解析坐标 → 客户端或服务器可校验地址；`searchRadiusKm` 1–100；关键词可选。
 - 搜索结果必须同时满足：`distance(searchOrigin, providerLocation) <= searchRadiusKm` 且该距离 `<= provider.serviceRadiusKm`。
 - 结果按 `distance` 升序。距离相同的稳定次序：评分高者优先，再按 providerId。显示一位小数：`1.2 km`；小于 0.1 显示 `0.1 km` 以内或 `<0.1 km`。
-- 搜索关键词对预定义类别（中英文标签）、服务标题、描述做大小写无关子串匹配；`q` 为空表示不限制服务。Trim 首尾空白。
+- 搜索关键词对预定义类别（中英文标签）、`customCategory`、服务标题、描述做大小写无关子串匹配；`q` 为空表示不限制服务。Trim 首尾空白。
+- 地理编码适配器只接受默认 `APP_COUNTRY=CA` 内的结果（配置可改）；Google 返回结果按 API relevance 取第一个，接受 ROOFTOP / RANGE_INTERPOLATED / GEOMETRIC_CENTER / APPROXIMATE 并保存 `locationPrecision`，因此纯邮编的质心是合法结果；无结果/国家不符返回 `ADDRESS_NOT_FOUND`。测试适配器只解析固定测试地址，不冒充真实生产服务。
 
 ### 6.3 可服务时间与上午/下午
 
@@ -115,14 +116,14 @@ LocalHands 是一个双语、按地理位置发现邻里服务的预订平台。
   - `afternoon` 下午窗口：**[13:00, 18:00)**
 - 一个日期能预订某个 period，当且仅当：该日期的 dayType 对应窗口已启用，并且“提供者时窗 ∩ period 时窗”内至少存在一个 30 分钟粒度的到达时间。到达时间粒度为每 30 分钟（上午 08:00…11:30；下午 13:00…17:30）。
 - 因此如果提供者设置从下午开始（例如 14:00–18:00），只有 afternoon 可订；上午不可订。若只覆盖上午早段，则只有 morning 可订；若跨中午，两者都可能可订。
-- 日期是 **marketplace 本地日期字符串 `YYYY-MM-DD`**，不存 UTC 时间戳。默认 `APP_TIMEZONE=America/Toronto`，环境可改。今天及之后最多 90 天可预订；今天已经结束的 period 不可预订。
-- 月历按当前月份显示可翻月；过去日期禁用；无可用时段的日期不可选；每个可选日期展示可选的上午/下午。已被占用的时段立即显示为不可约（页面刷新/重新查询可见）。
+- 日期是 **marketplace 本地日期字符串 `YYYY-MM-DD`**，不存 UTC 时间戳。默认 `APP_TIMEZONE=America/Toronto`，环境可改。今天及之后最多 90 天可预订。**当天预订需至少提前 60 分钟**（`BOOKING_LEAD_MINUTES`，可配置）：一个 30 分钟到达格点只有在其开始时间距当前时刻不少于 60 分钟时才有效。因此 11:15 时上午时段已经没有任何可用 arrival slot，不再可订；候选格点为空的 period 不可订。
+- 月历按当前月份显示可翻月；过去日期禁用；无可用时段的日期不可选；每个可选日期展示可选的上午/下午。已被占用、已过或不足提前量的时段视为不可约（页面刷新/重新查询可见）。
 
 ### 6.4 预订与到达时间
 
 - 预订必填：provider、date、period、服务地址 `address`、门牌/单元 `doorNumber`、联系电话 `phone`、通知邮箱 `email`、姓名 `bookerName`，可选备注（<=500）。
 - 输入限制：phone 5–30 个字符（允许 +、空格、括号、横线），doorNumber 1–40，address 5–200，email 合法；不强制严格 E.164。
-- 提交时服务端重新检查：登录有效；不能预订自己的服务；日期有效且未过；提供者存在；该日期的 dayType 窗口给出这个 period；到达时间候选集非空；最终服务地址能解析且距离不超过提供者半径；字段合法。
+- 提交时服务端重新检查：登录有效；不能预订自己的服务；日期有效且未过；提供者存在；该日期的 dayType 窗口给出这个 period；按“当天至少提前 60 分钟”的规则到达时间候选集非空；最终服务地址能解析且距离不超过提供者半径；字段合法。
 - 服务端在一个 Firestore transaction 中：
   1. 读提供者时段锁 `slotLocks/{providerId}__{date}__{period}`；存在 → 拒绝 `SLOT_TAKEN`。
   2. 读预订者时段锁 `bookerLocks/{bookerId}__{date}__{period}`；存在 → 拒绝 `BOOKER_BUSY`。
@@ -130,10 +131,11 @@ LocalHands 是一个双语、按地理位置发现邻里服务的预订平台。
   4. 写两个锁文档，各记录 `bookingId`。
   事务冲突时 Firestore 自动重试；最终只有一个成功。API 返回 409 + 明确错误码，客户端显示：“这个时段刚被订走了”或“你在该时段已有一个预订”。
 - 状态机：
-  - `pending → confirmed`：仅该单提供者，必须提供 `arrivalTime`；到达时间必须落在所订 period 和预订时保存的可用窗口交集内，按 30 分钟格点。写入 `arrivalTime`、`confirmedAt`。
-  - `pending → declined`：仅该单提供者；写 `declinedAt`，删除两个锁。
-  - `pending → cancelled`：仅该单预订者；写 `cancelledAt`，删除两个锁。
+  - `pending → confirmed`：仅该单提供者，必须提供 `arrivalTime`；仅当 `now < 该日期的 period 结束时刻` 时可确认；到达时间必须落在所订 period 和预订时保存的可用窗口交集内、按 30 分钟格点，并且严格晚于确认时刻。否则分别返回 `BOOKING_EXPIRED` / `NO_ARRIVAL_TIME_LEFT`。写入 `arrivalTime`、`confirmedAt`。
+  - `pending → declined`：仅该单提供者，且 `now < 该日期的 period 结束时刻`；写 `declinedAt`，删除两个锁。
+  - `pending → cancelled`：仅该单预订者，且 `now < 该日期的 period 开始时刻`；写 `cancelledAt`，删除两个锁。
   - `confirmed` 是终态；v1 不允许改期或取消。`declined`/`cancelled` 终态。未确认的预订永远不能评价。
+- 超过 period 结束仍是 pending 的单不再可操作或评价；UI 以本地化方式显示为已过期。它是过去日期，保留的锁不会再挡住任何未来可订时段，因此不要求定时清理任务。
 - “同一预订者同一时间只订一个提供者”的粒度是同一 `date + period`，即使两个服务相距很远也互斥。
 - 提交预订后不做资金操作，页面和邮件明确“服务费线下支付给提供者”。
 
@@ -158,6 +160,7 @@ providers/{uid}
   category, customCategory?, serviceTitle, description, priceCents, currency
   workPhotoPath, workPhotoContentType
   serviceLocation: { input, formattedAddress, lat, lng }
+  locationPrecision: "ROOFTOP" | "RANGE_INTERPOLATED" | "GEOMETRIC_CENTER" | "APPROXIMATE"
   serviceRadiusKm
   availability: {
     weekday: { enabled, start, end },
@@ -202,7 +205,7 @@ mailOutbox/{autoId}                  // 仅在 MAIL_MODE=outbox 时写入，用�
 |---|---|---|
 | GET | `/api/me` | 当前用户 + 是否已有提供者资料；首次认证时 upsert 最小 `users/{uid}` |
 | GET / PUT | `/api/provider/profile` | 提供者读取自己的全部资料 / multipart 新建或更新（文本+作品图） |
-| GET | `/api/providers/[id]` | 公开详情 + 白名单评价列表；可带 `lat,lng` 计算距离 |
+| GET | `/api/providers/[id]` | 公开详情 + 白名单评价列表；可带 `origin`（地址或邮编，服务端地理编码）计算距离；不接受客户端任意坐标 |
 | GET | `/api/providers/[id]/availability?month=YYYY-MM` | 该月每天的 dayType 窗口、可订 period 及 booked 状态（不含任何联系人） |
 | GET | `/api/search?address=&radiusKm=&q=` | 解析地址、过滤、按距离排序；返回 `{ origin, results }` |
 | POST | `/api/bookings` | 认证创建预订并事务锁时段 |
@@ -247,7 +250,7 @@ mailOutbox/{autoId}                  // 仅在 MAIL_MODE=outbox 时写入，用�
 
 - Firestore 安全规则默认拒绝一切客户端直接读写（本应用业务数据只经 Route Handlers + Admin SDK）；Cloud Storage 规则默认拒绝客户端直传/直读，图片由服务端校验后上传并经白名单图片代理返回。
 - 所有 `/api` 写操作和私人读取都验 ID token；资源级授权（只有该单提供者能确认/拒绝，只有该单预订者能取消/评价）。
-- 公开响应白名单：提供者 `displayName, category, serviceTitle, description, priceCents, currency, workPhotoUrl, serviceRadiusKm, ratingAvg, ratingCount, uid`，评价 `rating, comment, photos, reviewerName, createdAt`；绝不返回 `contactEmail`、`serviceLocation`、`contact`、`phone`。
+- 公开响应白名单：提供者 `displayName, category, customCategory, serviceTitle, description, priceCents, currency, workPhotoUrl, serviceRadiusKm, ratingAvg, ratingCount, uid`，评价 `rating, comment, photos, reviewerName, createdAt`；绝不返回 `contactEmail`、`serviceLocation`、`contact`、`phone`。API 不接受客户端直接传入任意坐标来查询单个提供者距离；距离由搜索地址解析结果或账户自己保存的地址在服务端计算。
 - 文件名随机生成，不信任原始文件名；检查 MIME + 字节魔数 + 大小 + 数量；请求体大小受控。文本全量 trim，使用 React 默认转义，不渲染用户提供的 HTML；URL 仅来自自己的存储路径。
 - 服务端重复校验所有客户端规则，客户端校验只为体验。
 - 无支付模块、无收款账户、不采集银行卡。页面/邮件明确线下付款。
@@ -255,7 +258,7 @@ mailOutbox/{autoId}                  // 仅在 MAIL_MODE=outbox 时写入，用�
 
 ## 11. 环境配置
 
-- `.env.example` 记录：`NEXT_PUBLIC_FIREBASE_API_KEY`、`NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN`、`NEXT_PUBLIC_FIREBASE_PROJECT_ID`、`NEXT_PUBLIC_FIREBASE_APP_ID`、`NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET`；仅 server 的 `GOOGLE_MAPS_API_KEY`/`RESEND_API_KEY`/`MAIL_FROM`/`MAIL_MODE`/`APP_TIMEZONE`/`APP_BASE_URL`；Emulator 开关 `NEXT_PUBLIC_USE_EMULATORS` + `FIRESTORE_EMULATOR_HOST`/`FIREBASE_AUTH_EMULATOR_HOST`/`FIREBASE_STORAGE_EMULATOR_HOST`。
+- `.env.example` 记录：`NEXT_PUBLIC_FIREBASE_API_KEY`、`NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN`、`NEXT_PUBLIC_FIREBASE_PROJECT_ID`、`NEXT_PUBLIC_FIREBASE_APP_ID`、`NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET`；仅 server 的 `GOOGLE_MAPS_API_KEY`/`RESEND_API_KEY`/`MAIL_FROM`/`MAIL_MODE`/`APP_TIMEZONE`/`APP_COUNTRY`/`BOOKING_LEAD_MINUTES`/`APP_BASE_URL`；Emulator 开关 `NEXT_PUBLIC_USE_EMULATORS` + `FIRESTORE_EMULATOR_HOST`/`FIREBASE_AUTH_EMULATOR_HOST`/`FIREBASE_STORAGE_EMULATOR_HOST`。
 - Cloud Functions 的 Resend key 用 Secret Manager（`defineSecret`）绑定；不提交任何 `.env`。`apphosting.yaml` 只声明变量名/secret 引用，不含密钥值。
 - `firebase.json` emulators 增加 auth/firestore/storage/functions；剧本/seed 脚本在测试时创建账号、服务者和测试地址坐标（地理编码测试适配器）。
 - 更新 `web-app/README.md`：本地启动（Emulator + dev server）、创建测试数据、运行测试、配置真实 Google/Apple/Resend/Geocoding、部署到 App Hosting 的步骤。**未经用户明确同意不执行生产部署。**
@@ -276,9 +279,9 @@ mailOutbox/{autoId}                  // 仅在 MAIL_MODE=outbox 时写入，用�
 |---|---|
 | 1 两种用户 | 同一账户可预订；任意账户完成资料后可发布服务；两个仪表盘区域 |
 | 2 登录/邮箱 | Google/Apple 按钮走 Firebase Auth；提供者表单强制有效通知邮箱；缺凭据时本地开发登录不进入生产 UI |
-| 3 服务类型/价格 | 预定义类别可选中英；`other` 可自定义标题/描述；价格 cents 正确保存/显示 |
+| 3 服务类型/价格 | 预定义类别可选中英；`other` 必填自定义类别（2–40）并可搜索；价格 cents 正确保存/显示 |
 | 4 服务地理范围 | 邮编或地址 → 坐标；1–100 km；无效地址字段错误；半径过滤含边界 |
-| 5 有效时间 | 工作日/周末独立开关和窗口；end>start；月历反映 |
+| 5 有效时间 | 工作日/周末独立开关和窗口；end>start；月历反映；当天按 60 分钟提前量处理 |
 | 6 作品照片+描述 | 新建必须 1 张合法图片+描述；上传/预览/保存/替换；图片代理能显示 |
 | 7 地理搜索 | 地址/邮编 + 公里 + 关键词；必填/非法输入错误；guest 可用 |
 | 8 结果排序与内容 | 同时满足搜索半径与提供者服务半径，距离升序；展示内容/价格/均分评价数 |
@@ -301,7 +304,6 @@ mailOutbox/{autoId}                  // 仅在 MAIL_MODE=outbox 时写入，用�
 
 ## 14. 已定与留给实施者的决定
 
-**已定（本设计）**：Firebase + Firestore 方案、一提供者一服务、上午/下午边界与 30 分钟到达格点、默认市场加拿大/CAD/America/Toronto、邮箱大小写不敏感展示但不改原值、Draft 之外的状态机、取消/拒绝释放锁、仅评分评价合法、未确认不可评价、无线上支付。
+**已定（本设计）**：Firebase + Firestore 方案、一提供者一服务、上午/下午边界与 30 分钟到达格点、当天至少提前 60 分钟、确认/拒绝需在 period 结束前、取消需在 period 开始前、`other` 必填 `customCategory`、默认市场加拿大/CAD/America/Toronto、地理编码接受邮编质心等近似精度、只保证不直出地址/坐标而不抗距离三角定位、邮箱大小写不敏感展示但不改原值、取消/拒绝释放锁、仅评分评价合法、未确认不可评价、无线上支付。
 
 **留给实施者**：具体组件/文件名、CSS 设计 token 的最终数值、文案润色、不改变语义的 API 字段名、测试替身内部结构、主色细节、分页/缓存实现、无关示例数据是否清理。
-

@@ -1,36 +1,228 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# LocalHands
 
-## Getting Started
+LocalHands 是一个中英文双语的邻里服务预订平台：服务提供者发布服务、价格、作品照片、服务半径与可服务时间；预订者按地址、距离和关键词找到附近的服务，并按日历选择上午或下午。平台只负责撮合和通知，**服务费由双方线下结算**。
 
-First, run the development server:
+当前实现基于 **Next.js 16.5.3 App Router + React 19.3.1 + Tailwind CSS 4.3.3 + Firebase**（Authentication、Firestore、Cloud Storage、Cloud Functions for Firebase v2、App Hosting）。
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+- 产品/技术设计：[docs/superpowers/specs/2026-12-24-localhands-design.md](docs/superpowers/specs/2026-12-24-localhands-design.md)
+- 实施计划：[docs/superpowers/plans/2026-12-24-localhands-implementation.md](docs/superpowers/plans/2026-12-24-localhands-implementation.md)
+
+> 本说明中的真实 OAuth、Resend 与 Google Maps 配置尚未在生产环境执行；本地交付与验证使用 Firebase Emulator 和 outbox 邮件模式。
+
+## 已实现的功能
+
+- Google / Apple 登录入口（Firebase Auth Web SDK）；Firebase Auth 模拟器下额外显示本地邮箱/密码测试登录。
+- 提供者：常见服务类型或自定义类型、服务标题/描述/价格、一张作品照片、地址定位、1–100 km 服务半径、工作日/周末各自的时间范围。
+- 预订者：按地址/邮编、距离与关键词搜索；结果同时满足“搜索半径”和“提供者服务半径”，按直线距离升序，显示服务内容、价格、平均评分与评价数。
+- 可预约日历：月历展示；当天至少提前 60 分钟；工作日 14:00 开始的时窗只会开放下午；已被预订的时段立即变为不可选。
+- 原子预订锁：同一提供者的同一日期/时段只能成功一单；同一预订者同一日期/时段只能持有一个预订（Firestore transaction + 两个确定性锁文档）。
+- 提供者确认到达时间、预订者取消、提供者拒绝；取消/拒绝释放锁。已确认是终态。
+- 新预订邮件给提供者，包含预订者姓名、电话、门牌号/单元、服务地址；确认后邮件给预订者，包含确认到达时间；两封邮件都提示线下付款。
+- 已确认且服务时段结束后的预订可评价：1–5 星必填，文字可选、最多 3 张照片可选；只有评分也合法；每单只能评价一次，并更新提供者评分聚合。
+- ZIP/JPEG/PNG/WebP 上传经服务端魔数、类型、大小检查；公开图片只经白名单代理读取。
+- 所有 UI、表单错误、状态、日期与邮件均支持 English / 简体中文；首次访问按 `Accept-Language` 自动选择，手动切换写入 cookie。
+- Firestore 与 Storage 安全规则默认拒绝所有客户端直连；业务数据只通过 `/api/*`（Admin SDK）访问，公开响应使用字段白名单。
+
+## 本地环境要求
+
+- Node.js 24+（本机验证用 25.2.1）
+- npm 11+
+- Firebase CLI 16（本机 `firebase --version` = 16.0.1）
+- **JDK 25**：Firebase CLI 16 的 Emulator（Auth/Firestore/Storage/Functions）要求 Java 25+。系统原有 JDK 17 不够；本机已放置一份 Temurin 25 到 `C:\LocalHands\.tools\jdk25\jdk-25.0.5.1+2`，运行 Emulator 前设置 `JAVA_HOME` 并把 `bin` 加进 `PATH`（或安装自己的 JDK 25）。
+- 第一次跑 Playwright 需要浏览器：`npx playwright install chromium`（本机已安装 Chromium Headless Shell 161）。
+
+## 本地启动（Emulator + Next dev）
+
+### 1. 安装依赖并构建函数
+
+```powershell
+cd C:\LocalHands\web-app
+npm install
+npm --prefix C:\LocalHands\functions install
+npm --prefix C:\LocalHands\functions run build
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+### 2. 准备本地环境变量
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+复制 [.env.example](.env.example) 为 `.env.local`，并在本地把以下值设为模拟器/演示值（真实项目值见该文件的注释）：
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```dotenv
+NEXT_PUBLIC_USE_EMULATORS=1
+NEXT_PUBLIC_FIREBASE_API_KEY=demo-api-key
+NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=demo-localhands.firebaseapp.com
+NEXT_PUBLIC_FIREBASE_PROJECT_ID=demo-localhands
+NEXT_PUBLIC_FIREBASE_APP_ID=1:000000000000:web:0000000000000000000000
+NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET=demo-localhands.firebasestorage.app
+NEXT_PUBLIC_FIREBASE_AUTH_EMULATOR_URL=http://127.0.0.1:9099
+GCLOUD_PROJECT=demo-localhands
+FIREBASE_PROJECT_ID=demo-localhands
+FIREBASE_STORAGE_BUCKET=demo-localhands.firebasestorage.app
+FIRESTORE_EMULATOR_HOST=127.0.0.1:8080
+FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099
+FIREBASE_STORAGE_EMULATOR_HOST=127.0.0.1:9199
+APP_TIMEZONE=America/Toronto
+APP_COUNTRY=CA
+BOOKING_LEAD_MINUTES=60
+APP_BASE_URL=http://127.0.0.1:3000
+GEOCODER_MODE=fixture
+MAIL_MODE=outbox
+```
 
-## Learn More
+`.env.local` 不提交。Emulator 项目固定为 `demo-localhands`，不会碰真实 Firebase 项目。
 
-To learn more about Next.js, take a look at the following resources:
+### 3. 两个终端分别启动
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+终端 A（仓库根目录，启动 Auth/Firestore/Storage/Functions 模拟器；outbox 模式让邮件只写入本地 Firestore `mailOutbox`）：
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+```powershell
+cd C:\LocalHands
+$env:JAVA_HOME = "C:\LocalHands\.tools\jdk25\jdk-25.0.5.1+2"
+$env:Path = "$env:JAVA_HOME\bin;$env:Path"
+$env:MAIL_MODE = "outbox"
+$env:APP_BASE_URL = "http://127.0.0.1:3000"
+firebase emulators:start --only auth,firestore,storage,functions --project demo-localhands
+```
 
-## Deploy on Vercel
+终端 B（Next dev）：
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+```powershell
+cd C:\LocalHands\web-app
+npm run dev
+```
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+打开 http://127.0.0.1:3000 。
+
+### 4. 本地测试账号
+
+邮箱/密码测试登录只在 `NEXT_PUBLIC_USE_EMULATORS=1` 时出现。可以先通过 Auth Emulator REST 创建一个（PowerShell）：
+
+```powershell
+$body = @{ email = "maya@example.com"; password = "LocalHands-test-123"; returnSecureToken = $true } | ConvertTo-Json
+Invoke-RestMethod -Method Post -ContentType "application/json" -Body $body `
+  -Uri "http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:signUp?key=demo-api-key"
+```
+
+然后在 `/sign-in` 的 “Local test sign in” 区域登录。生产构建里不会渲染这个表单。
+
+### 本地地理编码演示地址
+
+`GEOCODER_MODE=fixture` 只认识以下固定测试地点（真实生产请配置 Google Geocoding）：
+
+- `M5V 2T6`（多伦多市中心邮编质心）
+- `M5B 2H1`
+- `123 King St W, Toronto, ON`
+- `456 Queen St W, Toronto, ON`
+
+这些是演示 fixture，不是生产级地址服务。
+
+### 本地 Outbox 邮件
+
+`MAIL_MODE=outbox` 时，Cloud Functions 不调用 Resend，而是在 Firestore `mailOutbox` 写入包含 `kind`、`bookingId`、`to`、`subject`、`html`、`text`、`createdAt` 的文档，供本地/自动测试断言。生产使用 Resend HTTP API + Secret Manager。
+
+## 测试与验证
+
+在 `C:\LocalHands\web-app`：
+
+```powershell
+npm run typecheck
+npm run lint
+npm test
+npm run build
+```
+
+函数测试与构建：
+
+```powershell
+npm --prefix C:\LocalHands\functions test
+npm --prefix C:\LocalHands\functions run typecheck
+npm --prefix C:\LocalHands\functions run lint
+npm --prefix C:\LocalHands\functions run build
+```
+
+集成测试（真实 Firestore/Auth/Storage Emulator；并发锁、时区、越权、评分聚合等）——从仓库根目录运行：
+
+```powershell
+$env:JAVA_HOME = "C:\LocalHands\.tools\jdk25\jdk-25.0.5.1+2"
+$env:Path = "$env:JAVA_HOME\bin;$env:Path"
+firebase emulators:exec --only auth,firestore,storage --project demo-localhands `
+  "npm --prefix web-app run test:integration"
+```
+
+端到端 Playwright（真实 Next 应用 + Auth/Firestore/Storage/Functions Emulator + outbox；2 个用例覆盖中英文自动切换/手动切换、提供者注册、搜索、日历、预订、双锁冲突、确认、两封邮件、评价与移动端布局）：
+
+```powershell
+$env:JAVA_HOME = "C:\LocalHands\.tools\jdk25\jdk-25.0.5.1+2"
+$env:Path = "$env:JAVA_HOME\bin;$env:Path"
+$env:MAIL_MODE = "outbox"
+$env:APP_BASE_URL = "http://127.0.0.1:3000"
+firebase emulators:exec --only auth,firestore,storage,functions --project demo-localhands `
+  "npm --prefix web-app run test:e2e"
+```
+
+端到端截图写到 `test-results/qa/`（被 gitignore；每次运行重新生成）。Functions Emulator 在 outbox 模式仍可能尝试读取 `RESEND_API_KEY` 并打印 Secret Manager 警告，这不影响 outbox 投递；如需消除警告，可在本地 `functions/.secret.local` 放入任意占位值。
+
+## 关键实现约定
+
+- 默认市场：`APP_TIMEZONE=America/Toronto`、`APP_COUNTRY=CA`、币种 `CAD`。时区只影响日期/时段判断，日期以 `YYYY-MM-DD` 字符串保存。
+- 上午 `[08:00,12:00)`、下午 `[13:00,18:00)`；到达时间 30 分钟格点；当天到达候选时间需至少提前 `BOOKING_LEAD_MINUTES`（默认 60）分钟。
+- 提供者确认/拒绝只能在预约时段结束前；预订者只能在时段开始前取消；同一日期+时段只能有一个 pending/confirmed 预订（提供者锁 + 预订者锁）。
+- 评价：仅该单预订者、仅 `confirmed` 且所订时段结束后可提交；评分必填整数 1–5；评论 ≤1000 字；最多 3 张照片、每张 ≤5 MB；每单仅一次。
+- 公开 API 永不返回提供者邮箱、精确地址/坐标、手机号或预订联系方式。距离是直线距离（km），按 0.1 km 显示；v1 只保证不直出地址/坐标，不承诺抗距离三角定位。
+- Firestore 规则与 Storage 规则全部拒绝客户端直连；上传和图片读取都走服务端 Route Handler（`/api/images/...` 白名单代理）。
+- 无线上支付、退款、抽成；无管理后台、聊天、身份审核；一位提供者一个服务；已确认预订不支持改期/取消。完整范围见设计文档。
+
+## 启用真实服务（生产上线前）
+
+这些步骤尚未执行，部署需要你明确同意与对应凭据：
+
+1. **Firebase 项目**：`.firebaserc` 指向 `localhands-70f5a`。给项目启用 Blaze 计划（App Hosting 必需）并启用 Authentication。
+2. **登录方式**：在 Firebase Console → Authentication → Sign-in method 启用 Google；按 Apple 要求配置 Service ID / Team ID / Key ID / 私钥后启用 Apple。给 App Hosting 域名与 `localhost` 加入 Authorized domains。
+3. **Web SDK 配置**：把真实 `NEXT_PUBLIC_FIREBASE_*` 写入 App Hosting 环境或 `web-app/.env.local`；`NEXT_PUBLIC_USE_EMULATORS=0`。
+4. **地址 → 坐标**：启用 Google Maps Geocoding API，设置 `GEOCODER_MODE=google`、`GOOGLE_MAPS_API_KEY`（建议限制为该 API），保持 `APP_COUNTRY=CA` 或改成目标国家。
+5. **邮件**：创建 Resend 账号和 API Key；`firebase functions:secrets:set RESEND_API_KEY`。为 Functions 配置 `MAIL_FROM`（已验证的发件域）、`APP_BASE_URL`（真实 https 站点）、`MAIL_MODE=resend`。
+6. **App Hosting**：`firebase.json` 的 `apphosting.rootDir` 已改为 `/web-app`，[apphosting.yaml](apphosting.yaml) 已放在该应用根目录。按其中注释配置 BUILD/RUNTIME 环境变量；`GOOGLE_MAPS_API_KEY` 可作为 App Hosting secret，命令示例：
+
+   ```powershell
+   firebase apphosting:secrets:set GOOGLE_MAPS_API_KEY
+   firebase apphosting:secrets:grantaccess GOOGLE_MAPS_API_KEY --backend localhands
+   ```
+
+7. **发布**：完成上述配置后，由负责人在仓库根目录执行 Firebase 部署（规则、Functions、App Hosting）。本次交付**没有执行生产部署**。
+
+## 界面预览
+
+以下截图由通过的真实浏览器 E2E 流程生成（测试使用 fixture 作品图与 `demo-localhands` 模拟器数据）：
+
+![LocalHands 首页](docs/screenshots/desktop-home.png)
+
+![按距离排序的搜索结果及评分](docs/screenshots/desktop-search-rated.png)
+
+![提供者月历：工作日仅下午、周末上午/下午](docs/screenshots/desktop-provider-calendar.png)
+
+![提供者收到的预订及联系方式](docs/screenshots/desktop-provider-dashboard.png)
+
+<img src="docs/screenshots/mobile-home.png" alt="移动端首页" width="260" /> <img src="docs/screenshots/mobile-provider-calendar.png" alt="移动端日历" width="260" />
+
+## API 概览
+
+| 路由 | 作用 |
+|---|---|
+| `GET/PATCH /api/me` | 当前用户、首次 upsert、保存语言 |
+| `GET/PUT /api/provider/profile` | 自己的服务资料 / multipart 新建更新（作品图） |
+| `GET /api/providers/[id]` | 公开详情 + 评价；`?origin=` 计算距离 |
+| `GET /api/providers/[id]/availability?month=YYYY-MM` | 按月可预约日历（公开字段） |
+| `GET /api/search?address=&radiusKm=&q=` | 地址解析、双半径过滤、距离排序 |
+| `GET/POST /api/bookings` | 我的预订/收到的预订、创建预订（事务双锁） |
+| `PATCH /api/bookings/[id]` | `confirm` / `decline` / `cancel` |
+| `POST /api/bookings/[id]/review` | multipart 评分 + 可选点评 + 最多 3 张图 |
+| `GET /api/images/[...path]` | 作品图/评价图白名单代理 |
+
+## 主要代码位置
+
+- `src/app/`：页面与 Route Handlers；`src/components/`：UI 组件
+- `src/lib/domain/`：时区/可预约计算、距离与搜索、校验、图片魔数等纯函数
+- `src/lib/server/`：Admin SDK、鉴权、搜索/提供者/预订/评价/存储服务
+- `src/messages/en.ts`、`zh.ts`：类型约束的双语字典
+- `tests/unit/`、`tests/integration/`、`tests/e2e/`：Vitest 单元、Emulator 集成、Playwright
+- `../functions/src/mail/`：中英文邮件模板、Resend/outbox；`../functions/src/index.ts`：Firestore 触发的两个 Cloud Functions
+- `../firestore.rules`、`../storage.rules`：默认拒绝客户端直连

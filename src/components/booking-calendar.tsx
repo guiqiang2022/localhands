@@ -124,6 +124,10 @@ export function BookingCalendar({
     morning: t.common.morning,
     afternoon: t.common.afternoon,
   };
+  const shortPeriodLabels: Record<Period, string> = {
+    morning: t.calendar.morningShort,
+    afternoon: t.calendar.afternoonShort,
+  };
   const cells = monthCells(data.month);
   const todayMonth = data.today.slice(0, 7);
   const maxMonth = data.maxDate.slice(0, 7);
@@ -222,7 +226,12 @@ export function BookingCalendar({
                           { date: dateLabel, period: periodLabels[period] },
                         )}
                       >
-                        {t.calendar.booked}
+                        <span className="period-label-full">
+                          {t.calendar.booked}
+                        </span>
+                        <span className="period-label-short" aria-hidden="true">
+                          {t.calendar.bookedShort}
+                        </span>
                       </button>
                     );
                   }
@@ -248,7 +257,12 @@ export function BookingCalendar({
                         )
                       }
                     >
-                      {periodLabels[period]}
+                      <span className="period-label-full">
+                        {periodLabels[period]}
+                      </span>
+                      <span className="period-label-short" aria-hidden="true">
+                        {shortPeriodLabels[period]}
+                      </span>
                     </button>
                   );
                 })}

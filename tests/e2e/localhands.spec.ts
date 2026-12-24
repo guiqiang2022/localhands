@@ -1,0 +1,473 @@
+import { mkdirSync, readFileSync } from "node:fs";
+import { test, expect, type Page } from "@playwright/test";
+import {
+  APP_URL,
+  BOOKER_EMAIL,
+  E2E_PASSWORD,
+  OTHER_BOOKER_EMAIL,
+  PROVIDER_EMAIL,
+} from "./env";
+import {
+  createE2EUser,
+  e2eDb,
+  getOutbox,
+  nextWeekday,
+  resetE2EState,
+  seedPastConfirmedBooking,
+  seedSecondProvider,
+} from "./helpers";
+
+test.describe.configure({ mode: "serial" });
+
+const workSample = readFileSync("tests/fixtures/work-sample.png");
+
+async function devSignIn(page: Page, email: string): Promise<void> {
+  await expect(page.locator("#dev-email")).toBeVisible();
+  await page.locator("#dev-email").fill(email);
+  await page.locator("#dev-password").fill(E2E_PASSWORD);
+  await page.getByRole("button", { name: "Sign in for local testing" }).click();
+}
+
+async function noHorizontalOverflow(page: Page): Promise<void> {
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - window.innerWidth,
+  );
+  expect(overflow).toBeLessThanOrEqual(1);
+}
+
+test("auto-selects Chinese and persists a manual language switch", async ({
+  browser,
+}) => {
+  const context = await browser.newContext({ locale: "zh-CN" });
+  const page = await context.newPage();
+  await page.goto(`${APP_URL}/`);
+  await expect(page.locator("html")).toHaveAttribute("lang", "zh");
+  await expect(
+    page.getByRole("heading", { level: 1, name: "问问街坊。" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "切换到英文" }).click();
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Ask the block." }),
+  ).toBeVisible();
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Ask the block." }),
+  ).toBeVisible();
+  await context.close();
+});
+
+test("complete neighbourhood booking, confirmation, notification and review journey", async ({
+  browser,
+}) => {
+  test.setTimeout(300_000);
+  mkdirSync("test-results/qa", { recursive: true });
+  await resetE2EState();
+
+  const providerUser = await createE2EUser(
+    PROVIDER_EMAIL,
+    "Maya Rivera",
+    E2E_PASSWORD,
+  );
+  const bookerUser = await createE2EUser(
+    BOOKER_EMAIL,
+    "Alex Booker",
+    E2E_PASSWORD,
+  );
+  await createE2EUser(OTHER_BOOKER_EMAIL, "Jordan Lee", E2E_PASSWORD);
+  const bookingDate = nextWeekday(2);
+
+  // Provider signs in and publishes a service profile with a photo.
+  const providerContext = await browser.newContext({ locale: "en-CA" });
+  const providerPage = await providerContext.newPage();
+  await providerPage.goto(
+    `${APP_URL}/sign-in?next=${encodeURIComponent("/provider/onboarding")}`,
+  );
+  await devSignIn(providerPage, PROVIDER_EMAIL);
+  await providerPage.waitForURL("**/provider/onboarding");
+  await expect(providerPage.locator("#provider-display-name")).toBeVisible();
+
+  await providerPage.locator("#provider-display-name").fill("Maya Rivera");
+  await providerPage
+    .locator("#provider-contact-email")
+    .fill(PROVIDER_EMAIL);
+  await providerPage.locator("#provider-category").selectOption("cleaning");
+  await providerPage
+    .locator("#provider-service-title")
+    .fill("Home cleaning");
+  await providerPage
+    .locator("#provider-description")
+    .fill("A careful clean for busy neighbours in the neighbourhood.");
+  await providerPage.locator("#provider-price").fill("55.50");
+  await providerPage.locator("#provider-photo").setInputFiles({
+    name: "work.png",
+    mimeType: "image/png",
+    buffer: workSample,
+  });
+  await expect(providerPage.locator(".photo-preview")).toBeVisible();
+  await providerPage
+    .locator("#provider-address")
+    .fill("123 King St W, Toronto, ON");
+  await providerPage.locator("#provider-radius").fill("15");
+  await providerPage.locator("#weekday-start").fill("14:00");
+  await providerPage.locator("#weekday-end").fill("18:00");
+  await providerPage.screenshot({
+    path: "test-results/qa/desktop-provider-form.png",
+    fullPage: true,
+    caret: "initial",
+  });
+  await providerPage
+    .getByRole("button", { name: "Publish your service" })
+    .click();
+  await expect(
+    providerPage.getByRole("heading", {
+      name: "Your service profile is saved.",
+    }),
+  ).toBeVisible();
+  await expect(
+    providerPage.getByRole("link", { name: "View my listing" }),
+  ).toHaveAttribute("href", `/providers/${providerUser.uid}`);
+  const providerData = (
+    await e2eDb.collection("providers").doc(providerUser.uid).get()
+  ).data();
+  const workPhotoPath = String(providerData?.workPhotoPath);
+  expect(workPhotoPath).toMatch(
+    new RegExp(`^providers/${providerUser.uid}/work/.+\\.png$`),
+  );
+
+  // A guest searches from a postal code, reads the result, and opens the listing.
+  const bookerContext = await browser.newContext({ locale: "en-CA" });
+  const bookerPage = await bookerContext.newPage();
+  await bookerPage.goto(`${APP_URL}/`);
+  await expect(
+    bookerPage.getByRole("heading", { level: 1, name: "Ask the block." }),
+  ).toBeVisible();
+  await bookerPage.screenshot({
+    path: "test-results/qa/desktop-home.png",
+    fullPage: true,
+    caret: "initial",
+  });
+  await bookerPage
+    .getByLabel("Postal code or home address")
+    .fill("M5V 2T6");
+  await bookerPage.getByLabel("Search within").selectOption("10");
+  await bookerPage.getByLabel("Service keyword").fill("cleaning");
+  await bookerPage.getByRole("button", { name: "Search nearby" }).click();
+  await bookerPage.waitForURL(/\/search\?/);
+  await expect(
+    bookerPage.getByRole("heading", {
+      name: "1 service within your search",
+    }),
+  ).toBeVisible();
+  const resultCard = bookerPage.locator(".result-card");
+  await expect(resultCard).toHaveCount(1);
+  await expect(resultCard).toContainText("Home cleaning");
+  await expect(resultCard).toContainText("Maya Rivera");
+  await expect(resultCard).toContainText("55.50");
+  await expect(resultCard).toContainText("1.1 km");
+  await expect(resultCard).toContainText("No reviews yet");
+  await bookerPage.screenshot({
+    path: "test-results/qa/desktop-search-results.png",
+    fullPage: true,
+    caret: "initial",
+  });
+  await resultCard.locator(".result-title a").click();
+  await bookerPage.waitForURL(
+    new RegExp(`/providers/${providerUser.uid}\\?origin=`),
+  );
+  await expect(
+    bookerPage.getByRole("heading", { level: 1, name: "Home cleaning" }),
+  ).toBeVisible();
+  await expect(
+    bookerPage.getByText("Serves neighbours within 15 km"),
+  ).toBeVisible();
+
+  // The afternoon-only weekday window means this date exposes only afternoon.
+  await expect(bookerPage.locator(".calendar-grid")).toBeVisible();
+  const dateCell = bookerPage.locator(`[data-date="${bookingDate}"]`);
+  await expect(dateCell).toBeVisible();
+  await expect(dateCell.locator(".calendar-period-available")).toHaveCount(1);
+  await expect(dateCell).toContainText("Afternoon");
+  await expect(dateCell).not.toContainText("Morning");
+  await bookerPage.screenshot({
+    path: "test-results/qa/desktop-provider-calendar.png",
+    fullPage: true,
+    caret: "initial",
+  });
+  await dateCell.locator(".calendar-period-available").click();
+  await expect(bookerPage.locator(".calendar-selected-text")).toContainText(
+    "Afternoon",
+  );
+  await bookerPage
+    .getByRole("link", { name: "Continue to booking" })
+    .click();
+  await bookerPage.waitForURL(/\/book\?/);
+
+  // Booking requires sign-in; the next parameter returns to this exact slot.
+  await expect(
+    bookerPage.getByRole("heading", {
+      name: "Sign in to request this slot",
+    }),
+  ).toBeVisible();
+  await bookerPage
+    .getByRole("link", { name: "Sign in to continue" })
+    .click();
+  await devSignIn(bookerPage, BOOKER_EMAIL);
+  await expect(bookerPage.locator("#booking-name")).toBeVisible();
+  await expect(bookerPage.locator("#booking-name")).toHaveValue("Alex Booker");
+  await expect(bookerPage.locator("#booking-email")).toHaveValue(
+    BOOKER_EMAIL,
+  );
+  await bookerPage.locator("#booking-phone").fill("+1 (416) 555-0100");
+  await bookerPage
+    .locator("#booking-address")
+    .fill("123 King St W, Toronto, ON");
+  await bookerPage.locator("#booking-door").fill("Unit 7");
+  await bookerPage.locator("#booking-note").fill("Please ring the bell.");
+  await bookerPage
+    .getByRole("button", { name: "Request this booking" })
+    .click();
+  await expect(
+    bookerPage.getByRole("heading", {
+      name: "Request sent. Your slot is held.",
+    }),
+  ).toBeVisible();
+  const bookingReference = await bookerPage
+    .locator(".booking-reference")
+    .innerText();
+  const bookingId = bookingReference.split(/[:：]/).pop()!.trim();
+  expect(bookingId).toBeTruthy();
+
+  // Provider email arrives in the local outbox with the booker's private contact details.
+  await expect
+    .poll(async () => (await getOutbox(bookingId)).map((mail) => mail.kind), {
+      timeout: 30_000,
+    })
+    .toContain("booking-created");
+  const createdMail = (await getOutbox(bookingId)).find(
+    (mail) => mail.kind === "booking-created",
+  );
+  expect(createdMail?.to).toBe(PROVIDER_EMAIL);
+  for (const content of [createdMail?.text ?? "", createdMail?.html ?? ""]) {
+    expect(content).toContain("Alex Booker");
+    expect(content).toContain("+1 (416) 555-0100");
+    expect(content).toContain("Unit 7");
+    expect(content).toContain("123 King St W, Toronto, ON");
+    expect(content).toContain("Home cleaning");
+    expect(content).toContain("paid directly");
+  }
+  expect(createdMail?.html).not.toContain("Please ring the bell.");
+
+  // The provider sees the request and its contact information, then confirms an arrival time.
+  await providerPage.goto(`${APP_URL}/dashboard?view=provider`);
+  await expect(
+    providerPage.getByRole("heading", {
+      level: 1,
+      name: "Your bookings",
+    }),
+  ).toBeVisible();
+  const providerCard = providerPage.locator(".booking-card").first();
+  await expect(providerCard).toBeVisible();
+  await expect(providerCard).toContainText("Alex Booker");
+  await expect(providerCard).toContainText("+1 (416) 555-0100");
+  await expect(providerCard).toContainText("Unit 7");
+  await expect(providerCard).toContainText("123 King St W, Toronto, ON");
+  await expect(providerCard).toContainText("Please ring the bell.");
+  await providerPage.screenshot({
+    path: "test-results/qa/desktop-provider-dashboard.png",
+    fullPage: true,
+    caret: "initial",
+  });
+  await providerCard
+    .locator('select[name="arrivalTime"]')
+    .selectOption("14:30");
+  await providerPage
+    .getByRole("button", { name: "Confirm arrival" })
+    .click();
+  await expect(providerCard.locator(".status-badge")).toHaveText("Confirmed");
+  await expect(
+    providerCard.getByRole("button", { name: "Confirm arrival" }),
+  ).toHaveCount(0);
+
+  await expect
+    .poll(async () => (await getOutbox(bookingId)).map((mail) => mail.kind), {
+      timeout: 30_000,
+    })
+    .toContain("booking-confirmed");
+  const confirmedMail = (await getOutbox(bookingId)).find(
+    (mail) => mail.kind === "booking-confirmed",
+  );
+  expect(confirmedMail?.to).toBe(BOOKER_EMAIL);
+  for (const content of [confirmedMail?.text ?? "", confirmedMail?.html ?? ""]) {
+    expect(content).toContain("14:30");
+    expect(content).toContain("Maya Rivera");
+    expect(content).toContain("Home cleaning");
+    expect(content).toContain("paid directly");
+    expect(content).not.toContain("Unit 7");
+    expect(content).not.toContain("+1 (416) 555-0100");
+  }
+
+  // The booker sees the confirmed arrival time in their dashboard.
+  await bookerPage.getByRole("link", { name: "View my bookings" }).click();
+  await bookerPage.waitForURL("**/dashboard?view=booker");
+  await expect(
+    bookerPage.getByRole("heading", {
+      level: 1,
+      name: "Your bookings",
+    }),
+  ).toBeVisible();
+  const bookerCard = bookerPage.locator(".booking-card").first();
+  await expect(bookerCard.locator(".status-badge")).toHaveText("Confirmed");
+  await expect(bookerCard).toContainText("14:30");
+  await expect(bookerCard).toContainText("Maya Rivera");
+
+  // A second booker cannot claim the locked slot even when submitting directly.
+  const otherContext = await browser.newContext({ locale: "en-CA" });
+  const otherPage = await otherContext.newPage();
+  const bookPath = `/providers/${providerUser.uid}/book?date=${bookingDate}&period=afternoon&origin=${encodeURIComponent("M5V 2T6")}`;
+  await otherPage.goto(
+    `${APP_URL}/sign-in?next=${encodeURIComponent(bookPath)}`,
+  );
+  await devSignIn(otherPage, OTHER_BOOKER_EMAIL);
+  await expect(otherPage.locator("#booking-name")).toHaveValue("Jordan Lee");
+  await otherPage.locator("#booking-phone").fill("+1 (416) 555-0199");
+  await otherPage.locator("#booking-door").fill("Suite 9");
+  await otherPage
+    .getByRole("button", { name: "Request this booking" })
+    .click();
+  await expect(otherPage.locator('.form-error[role="alert"]')).toContainText(
+    "just booked",
+  );
+  await otherContext.close();
+
+  // The same booker cannot hold a second provider at the same date and period.
+  await seedSecondProvider("second-provider-e2e", workPhotoPath);
+  await bookerPage.goto(
+    `${APP_URL}/providers/second-provider-e2e/book?date=${bookingDate}&period=afternoon&origin=${encodeURIComponent("M5V 2T6")}`,
+  );
+  await expect(bookerPage.locator("#booking-name")).toHaveValue("Alex Booker");
+  await bookerPage.locator("#booking-phone").fill("+1 (416) 555-0100");
+  await bookerPage.locator("#booking-door").fill("Unit 7");
+  await bookerPage
+    .getByRole("button", { name: "Request this booking" })
+    .click();
+  await expect(bookerPage.locator('.form-error[role="alert"]')).toContainText(
+    "already have a booking",
+  );
+
+  // A past confirmed booking is reviewable: choose a star rating, text, and one photo.
+  const pastBookingId = await seedPastConfirmedBooking({
+    providerId: providerUser.uid,
+    bookerId: bookerUser.uid,
+    bookerEmail: BOOKER_EMAIL,
+    bookerName: "Alex Booker",
+  });
+  await bookerPage.goto(`${APP_URL}/dashboard?view=booker`);
+  const pastCard = bookerPage
+    .locator(".booking-card")
+    .filter({ hasText: pastBookingId });
+  await expect(pastCard).toBeVisible();
+  await pastCard.locator("summary").click();
+  await pastCard
+    .locator(`input[name="rating-${pastBookingId}"][value="5"]`)
+    .check({ force: true });
+  await pastCard
+    .locator(`#review-comment-${pastBookingId}`)
+    .fill("Wonderful help and a spotless kitchen.");
+  await pastCard.locator('input[type="file"][name="photos"]').setInputFiles({
+    name: "review.png",
+    mimeType: "image/png",
+    buffer: workSample,
+  });
+  await expect(pastCard).toContainText("1 of 3 photos chosen");
+  await pastCard
+    .getByRole("button", { name: "Submit review" })
+    .click();
+  await expect(pastCard.locator("summary")).toHaveCount(0);
+  await expect(
+    pastCard.getByText("You've reviewed this service.").first(),
+  ).toBeVisible();
+
+  const review = await e2eDb.collection("reviews").doc(pastBookingId).get();
+  expect(review.data()?.rating).toBe(5);
+  expect(review.data()?.comment).toBe(
+    "Wonderful help and a spotless kitchen.",
+  );
+  expect(review.data()?.photoPaths).toHaveLength(1);
+
+  const reviewPage = await browser.newPage({ locale: "en-CA" });
+  await reviewPage.goto(`${APP_URL}/providers/${providerUser.uid}`);
+  await expect(
+    reviewPage.getByText("Wonderful help and a spotless kitchen."),
+  ).toBeVisible();
+  await expect(
+    reviewPage.locator(".provider-facts .star-rating"),
+  ).toContainText("5.0");
+  await reviewPage.goto(
+    `${APP_URL}/search?address=M5V%202T6&radiusKm=10&q=Home%20cleaning`,
+  );
+  await expect(reviewPage.locator(".result-card")).toHaveCount(1);
+  await expect(
+    reviewPage.locator(".result-card .star-rating"),
+  ).toContainText("5.0");
+  await expect(
+    reviewPage.locator(".result-card .star-rating"),
+  ).toContainText("(1)");
+  await reviewPage.screenshot({
+    path: "test-results/qa/desktop-search-rated.png",
+    fullPage: true,
+    caret: "initial",
+  });
+  await reviewPage.close();
+
+  // A narrow viewport should not overflow on the main public surfaces.
+  const mobileContext = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    locale: "en-CA",
+  });
+  const mobilePage = await mobileContext.newPage();
+  await mobilePage.goto(`${APP_URL}/`);
+  await expect(
+    mobilePage.getByRole("heading", { level: 1, name: "Ask the block." }),
+  ).toBeVisible();
+  await noHorizontalOverflow(mobilePage);
+  await mobilePage.screenshot({
+    path: "test-results/qa/mobile-home.png",
+    fullPage: true,
+    caret: "initial",
+  });
+  await mobilePage.goto(
+    `${APP_URL}/search?address=M5V%202T6&radiusKm=10&q=Home%20cleaning`,
+  );
+  await expect(mobilePage.locator(".result-card")).toHaveCount(1);
+  await noHorizontalOverflow(mobilePage);
+  await mobilePage.screenshot({
+    path: "test-results/qa/mobile-search.png",
+    fullPage: true,
+    caret: "initial",
+  });
+  await mobilePage.goto(`${APP_URL}/providers/${providerUser.uid}`);
+  await expect(mobilePage.locator(".calendar-grid")).toBeVisible();
+  await noHorizontalOverflow(mobilePage);
+  await mobilePage.screenshot({
+    path: "test-results/qa/mobile-provider-calendar.png",
+    fullPage: true,
+    caret: "initial",
+  });
+  await mobilePage.goto(
+    `${APP_URL}/sign-in?next=${encodeURIComponent("/dashboard?view=booker")}`,
+  );
+  await devSignIn(mobilePage, BOOKER_EMAIL);
+  await expect(mobilePage.locator(".booking-card").first()).toBeVisible();
+  await noHorizontalOverflow(mobilePage);
+  await mobilePage.screenshot({
+    path: "test-results/qa/mobile-dashboard.png",
+    fullPage: true,
+    caret: "initial",
+  });
+  await mobileContext.close();
+
+  await providerContext.close();
+  await bookerContext.close();
+});

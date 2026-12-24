@@ -1619,6 +1619,10 @@ img {
   cursor: pointer;
 }
 
+.period-label-short {
+  display: none;
+}
+
 .calendar-period-available:hover {
   border-color: var(--cobalt);
   background: rgba(36, 83, 230, 0.08);
@@ -1954,9 +1958,16 @@ img {
     min-height: 1.85rem;
     padding: 0.1rem 0.08rem;
     border-radius: 5px;
-    font-size: 0.58rem;
+    font-size: 0.66rem;
     line-height: 1.05;
-    white-space: normal;
+  }
+
+  .period-label-full {
+    display: none;
+  }
+
+  .period-label-short {
+    display: inline;
   }
 
   .booking-two-col {
@@ -2337,11 +2348,13 @@ img {
 .booking-actions {
   display: grid;
   gap: 0.65rem;
+  justify-items: start;
 }
 
 .arrival-form {
   display: grid;
   gap: 0.4rem;
+  width: 100%;
   max-width: 32rem;
 }
 

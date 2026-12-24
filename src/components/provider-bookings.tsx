@@ -80,11 +80,11 @@ export function ProviderBookings({
                 <h4>{t.dashboard.contactTitle}</h4>
                 <dl className="booking-contact">
                   <div>
-                    <dt>{t.booking.name}</dt>
+                    <dt>{t.dashboard.contactBookerName}</dt>
                     <dd>{booking.contact.bookerName}</dd>
                   </div>
                   <div>
-                    <dt>{t.booking.phone}</dt>
+                    <dt>{t.dashboard.contactPhone}</dt>
                     <dd>{booking.contact.phone}</dd>
                   </div>
                   <div>
@@ -92,18 +92,19 @@ export function ProviderBookings({
                     <dd>{booking.contact.doorNumber}</dd>
                   </div>
                   <div>
-                    <dt>{t.booking.address}</dt>
+                    <dt>{t.dashboard.contactAddress}</dt>
                     <dd>{booking.contact.address}</dd>
                   </div>
                   <div>
-                    <dt>{t.booking.email}</dt>
+                    <dt>{t.dashboard.contactEmail}</dt>
                     <dd>{booking.contact.email}</dd>
                   </div>
                 </dl>
               </section>
               {booking.contact.note && (
                 <p className="booking-note">
-                  <strong>{t.booking.note}:</strong> {booking.contact.note}
+                  <strong>{t.dashboard.noteFromBooker}:</strong>{" "}
+                  {booking.contact.note}
                 </p>
               )}
               <BookingActions

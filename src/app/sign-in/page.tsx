@@ -9,11 +9,7 @@ import {
 } from "react";
 import { useAuth } from "@/components/auth-provider";
 import { useI18n } from "@/components/i18n-provider";
-
-function safeNextPath(value: string | null): string {
-  if (!value || !value.startsWith("/") || value.startsWith("//")) return "/";
-  return value;
-}
+import { safeNextPath } from "@/lib/safe-next";
 
 function GoogleMark() {
   return (

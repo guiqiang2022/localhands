@@ -85,7 +85,7 @@ export const zh: Messages = {
     addressLabel: "邮编或家庭地址",
     addressHelp: "仅用于估算直线距离，我们不会公开提供者的精确地址。",
     addressPlaceholder: "例如 M5V 2T6 或 123 King St W, Toronto, ON",
-    radiusLabel: "查找范围",
+    radiusLabel: "查找范围（公里）",
     kmValue: "{km} 公里",
     keywordLabel: "服务关键词",
     keywordPlaceholder: "例如：清洁、园艺",

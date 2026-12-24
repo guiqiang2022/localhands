@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import { getApps, initializeApp } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
 import { getFirestore } from "firebase-admin/firestore";
@@ -121,8 +120,9 @@ export async function seedPastConfirmedBooking(input: {
   bookerEmail: string;
   bookerName: string;
 }): Promise<string> {
-  const id = randomUUID();
-  await e2eDb.collection("bookings").doc(id).set({
+  const ref = e2eDb.collection("bookings").doc();
+  const id = ref.id;
+  await ref.set({
     providerId: input.providerId,
     bookerId: input.bookerId,
     serviceSnapshot: {

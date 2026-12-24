@@ -161,8 +161,10 @@ export function ProviderProfileForm({
       nextErrors.serviceRadiusKm = t.providerForm.errors.radius;
     }
     if (
-      !isValidTimeWindow(availability.weekday) ||
-      !isValidTimeWindow(availability.weekend)
+      (availability.weekday.enabled &&
+        !isValidTimeWindow(availability.weekday)) ||
+      (availability.weekend.enabled &&
+        !isValidTimeWindow(availability.weekend))
     ) {
       nextErrors.availability = t.providerForm.errors.timeRange;
     }
@@ -254,6 +256,7 @@ export function ProviderProfileForm({
             break;
           case "INVALID_IMAGE":
           case "IMAGE_TOO_LARGE":
+          case "PAYLOAD_TOO_LARGE":
             message = t.providerForm.errors.photo;
             field = "photo";
             break;

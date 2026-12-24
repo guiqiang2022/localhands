@@ -3,6 +3,7 @@ import { requireUser } from "@/lib/server/auth";
 import { getAdminDb } from "@/lib/server/firebase-admin";
 import { getDefaultGeocoder } from "@/lib/server/geocoder";
 import { ApiError, jsonError } from "@/lib/server/http";
+import { readFormDataBounded } from "@/lib/server/multipart";
 import {
   DEFAULT_CURRENCY,
   getOwnProvider,
@@ -38,12 +39,7 @@ export async function GET(request: Request) {
 export async function PUT(request: Request) {
   try {
     const actor = await requireUser(request);
-    let form: FormData;
-    try {
-      form = await request.formData();
-    } catch {
-      throw new ApiError("INVALID_INPUT", 400);
-    }
+    const form = await readFormDataBounded(request, 6 * 1024 * 1024, "photo");
 
     const rawProfile = form.get("profile");
     if (typeof rawProfile !== "string") {
@@ -81,44 +77,59 @@ export async function PUT(request: Request) {
     }
 
     const { customCategory, serviceAddress, ...core } = input;
-    const now = new Date();
-    const document: ProviderRecord = {
-      ...core,
-      uid: actor.uid,
-      locale: existing?.locale ?? user.locale,
-      ...(input.category === "other" && customCategory
-        ? { customCategory }
-        : {}),
-      currency: DEFAULT_CURRENCY,
-      workPhotoPath: newPhotoPath ?? existing!.workPhotoPath,
-      workPhotoContentType:
-        newPhotoType ?? existing!.workPhotoContentType,
-      serviceLocation: {
-        input: serviceAddress,
-        formattedAddress: location.formattedAddress,
-        lat: location.lat,
-        lng: location.lng,
-      },
-      locationPrecision: location.precision,
-      ratingSum: existing?.ratingSum ?? 0,
-      ratingCount: existing?.ratingCount ?? 0,
-      ratingAvg: existing?.ratingAvg ?? 0,
-      createdAt: existing?.createdAt ?? now,
-      updatedAt: now,
-    };
-
+    const providerRef = getAdminDb().collection("providers").doc(actor.uid);
+    let previousPhotoPath: string | null = null;
     try {
-      await getAdminDb()
-        .collection("providers")
-        .doc(actor.uid)
-        .set(document);
+      previousPhotoPath = await getAdminDb().runTransaction(
+        async (transaction) => {
+          const currentSnapshot = await transaction.get(providerRef);
+          const current = currentSnapshot.exists
+            ? (currentSnapshot.data() as ProviderRecord)
+            : null;
+          if (!current && !newPhotoPath) {
+            throw new ApiError("PHOTO_REQUIRED", 400, "photo");
+          }
+
+          const now = new Date();
+          const document: ProviderRecord = {
+            ...core,
+            uid: actor.uid,
+            locale: current?.locale ?? user.locale,
+            ...(input.category === "other" && customCategory
+              ? { customCategory }
+              : {}),
+            currency: DEFAULT_CURRENCY,
+            workPhotoPath: newPhotoPath ?? current!.workPhotoPath,
+            workPhotoContentType:
+              newPhotoType ?? current!.workPhotoContentType,
+            serviceLocation: {
+              input: serviceAddress,
+              formattedAddress: location.formattedAddress,
+              lat: location.lat,
+              lng: location.lng,
+            },
+            locationPrecision: location.precision,
+            ratingSum: current?.ratingSum ?? 0,
+            ratingCount: current?.ratingCount ?? 0,
+            ratingAvg: current?.ratingAvg ?? 0,
+            createdAt: current?.createdAt ?? now,
+            updatedAt: now,
+          };
+          transaction.set(providerRef, document);
+          return newPhotoPath ? (current?.workPhotoPath ?? null) : null;
+        },
+      );
     } catch (error) {
       if (newPhotoPath) await deleteImage(newPhotoPath).catch(() => undefined);
       throw error;
     }
 
-    if (newPhotoPath && existing?.workPhotoPath) {
-      await deleteImage(existing.workPhotoPath).catch(() => undefined);
+    if (
+      newPhotoPath &&
+      previousPhotoPath &&
+      previousPhotoPath !== newPhotoPath
+    ) {
+      await deleteImage(previousPhotoPath).catch(() => undefined);
     }
 
     return Response.json({ profile: await getOwnProvider(actor.uid) });

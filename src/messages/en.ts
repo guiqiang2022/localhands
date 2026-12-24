@@ -93,7 +93,7 @@ export const en = {
     addressHelp:
       "Used only to estimate straight-line distance. We never show a provider's exact address.",
     addressPlaceholder: "M5V 2T6 or 123 King St W, Toronto, ON",
-    radiusLabel: "Search within",
+    radiusLabel: "Search within (km)",
     kmValue: "{km} km",
     keywordLabel: "Service keyword",
     keywordPlaceholder: "e.g. cleaning, gardening",

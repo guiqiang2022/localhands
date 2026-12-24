@@ -20,6 +20,7 @@ import {
 } from "react";
 import { apiRequest } from "@/lib/client/api";
 import { getFirebaseAuth } from "@/lib/client/firebase";
+import { useI18n } from "@/components/i18n-provider";
 
 interface AuthContextValue {
   user: User | null;
@@ -36,6 +37,7 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
+  const { locale } = useI18n();
 
   useEffect(() => {
     const auth = getFirebaseAuth();
@@ -45,11 +47,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (nextUser) {
         void nextUser
           .getIdToken()
-          .then((token) => apiRequest("/api/me", { token }))
+          .then((token) =>
+            apiRequest("/api/me", {
+              method: "PATCH",
+              token,
+              body: { locale },
+            }),
+          )
           .catch(() => undefined);
       }
     });
-  }, []);
+  }, [locale]);
 
   const getIdToken = useCallback(async (forceRefresh = false) => {
     const current = getFirebaseAuth().currentUser;

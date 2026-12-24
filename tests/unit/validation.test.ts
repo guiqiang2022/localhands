@@ -113,6 +113,20 @@ describe("provider validation", () => {
       }),
     ).toThrow();
   });
+
+  it("does not require valid start and end times for a disabled day", () => {
+    const parsed = validateProviderInput({
+      ...provider,
+      availability: {
+        weekday: { enabled: false, start: "", end: "" },
+        weekend: { enabled: false, start: "18:00", end: "09:00" },
+      },
+    });
+    expect(parsed.availability).toEqual({
+      weekday: { enabled: false, start: "", end: "" },
+      weekend: { enabled: false, start: "18:00", end: "09:00" },
+    });
+  });
 });
 
 describe("booking and review validation", () => {

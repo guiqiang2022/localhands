@@ -25,7 +25,7 @@ async function devSignIn(page: Page, email: string): Promise<void> {
   await expect(page.locator("#dev-email")).toBeVisible();
   await page.locator("#dev-email").fill(email);
   await page.locator("#dev-password").fill(E2E_PASSWORD);
-  await page.getByRole("button", { name: "Sign in for local testing" }).click();
+  await page.locator('.auth-dev button[type="submit"]').click();
 }
 
 async function noHorizontalOverflow(page: Page): Promise<void> {
@@ -151,7 +151,7 @@ test("complete neighbourhood booking, confirmation, notification and review jour
   await bookerPage
     .getByLabel("Postal code or home address")
     .fill("M5V 2T6");
-  await bookerPage.getByLabel("Search within").selectOption("10");
+  await bookerPage.getByLabel("Search within").fill("10");
   await bookerPage.getByLabel("Service keyword").fill("cleaning");
   await bookerPage.getByRole("button", { name: "Search nearby" }).click();
   await bookerPage.waitForURL(/\/search\?/);
@@ -401,6 +401,14 @@ test("complete neighbourhood booking, confirmation, notification and review jour
   await expect(
     reviewPage.getByText("Wonderful help and a spotless kitchen."),
   ).toBeVisible();
+  await expect(reviewPage.locator(".review-photos img")).toHaveCount(1);
+  await expect
+    .poll(() =>
+      reviewPage
+        .locator(".review-photos img")
+        .evaluate((image) => (image as HTMLImageElement).naturalWidth),
+    )
+    .toBeGreaterThan(0);
   await expect(
     reviewPage.locator(".provider-facts .star-rating"),
   ).toContainText("5.0");
@@ -470,4 +478,45 @@ test("complete neighbourhood booking, confirmation, notification and review jour
 
   await providerContext.close();
   await bookerContext.close();
+});
+
+test("persists the detected UI locale after sign-in and syncs a later switch", async ({
+  browser,
+}) => {
+  await resetE2EState();
+  const zhUser = await createE2EUser(
+    "zh.e2e@example.com",
+    "中文用户",
+    E2E_PASSWORD,
+  );
+  const context = await browser.newContext({ locale: "zh-CN" });
+  const page = await context.newPage();
+  await page.goto(`${APP_URL}/sign-in?next=${encodeURIComponent("/")}`);
+  await devSignIn(page, "zh.e2e@example.com");
+  await expect(
+    page.getByRole("heading", { level: 1, name: "问问街坊。" }),
+  ).toBeVisible();
+  await expect
+    .poll(
+      async () =>
+        (await e2eDb.collection("users").doc(zhUser.uid).get()).data()?.locale,
+      { timeout: 20_000 },
+    )
+    .toBe("zh");
+
+  await e2eDb.collection("providers").doc(zhUser.uid).set({
+    uid: zhUser.uid,
+    locale: "zh",
+  });
+  await page.getByRole("button", { name: "切换到英文" }).click();
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
+  await expect
+    .poll(
+      async () =>
+        (await e2eDb.collection("providers").doc(zhUser.uid).get()).data()
+          ?.locale,
+      { timeout: 20_000 },
+    )
+    .toBe("en");
+  await context.close();
 });

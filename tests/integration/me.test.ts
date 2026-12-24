@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { GET, PATCH } from "@/app/api/me/route";
+import { getAdminDb } from "@/lib/server/firebase-admin";
 import { resetEmulator, signUpTestUser } from "./helpers";
 
 const url = "http://localhost:3000/api/me";
@@ -96,5 +97,28 @@ describe("/api/me", () => {
     expect(await response.json()).toEqual({
       error: { code: "INVALID_INPUT" },
     });
+  });
+
+  it("propagates a locale change to the provider record used for booking email", async () => {
+    const tester = await signUpTestUser();
+    await GET(new Request(url, { headers: tester.headers }));
+    await getAdminDb().collection("providers").doc(tester.uid).set({
+      uid: tester.uid,
+      locale: "en",
+    });
+
+    const response = await PATCH(
+      new Request(url, {
+        method: "PATCH",
+        headers: tester.headers,
+        body: JSON.stringify({ locale: "zh" }),
+      }),
+    );
+    expect(response.status).toBe(200);
+    const provider = await getAdminDb()
+      .collection("providers")
+      .doc(tester.uid)
+      .get();
+    expect(provider.data()?.locale).toBe("zh");
   });
 });

@@ -1,6 +1,7 @@
 import { validateReviewInput } from "@/lib/domain/validation";
 import { requireUser } from "@/lib/server/auth";
 import { ApiError, jsonError } from "@/lib/server/http";
+import { readFormDataBounded } from "@/lib/server/multipart";
 import {
   assertReviewEligible,
   createReview,
@@ -31,12 +32,11 @@ export async function POST(
     const { id: bookingId } = await context.params;
     await assertReviewEligible(actor.uid, bookingId);
 
-    let form: FormData;
-    try {
-      form = await request.formData();
-    } catch {
-      throw new ApiError("INVALID_INPUT", 400);
-    }
+    const form = await readFormDataBounded(
+      request,
+      17 * 1024 * 1024,
+      "photos",
+    );
 
     const rawRating = form.get("rating");
     const rating =

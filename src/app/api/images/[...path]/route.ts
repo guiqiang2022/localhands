@@ -2,7 +2,7 @@ import { jsonError } from "@/lib/server/http";
 import { readImage } from "@/lib/server/storage";
 
 const ALLOWED_IMAGE_PATH =
-  /^(?:providers\/[A-Za-z0-9_-]+\/work\/[0-9a-f-]+\.(?:jpg|png|webp)|reviews\/[0-9a-f-]+\/[0-9a-f-]+\.(?:jpg|png|webp))$/;
+  /^(?:providers\/[A-Za-z0-9_-]+\/work\/[0-9a-f-]+\.(?:jpg|png|webp)|reviews\/[A-Za-z0-9_-]{1,128}\/[0-9a-f-]+\.(?:jpg|png|webp))$/;
 
 export async function GET(
   _request: Request,

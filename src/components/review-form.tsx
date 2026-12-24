@@ -70,8 +70,8 @@ export function ReviewForm({
         else if (caught.code === "REVIEW_NOT_ELIGIBLE")
           setError(t.review.notEligible);
         else if (
-          caught.code === "INVALID_INPUT" &&
-          caught.field === "photos"
+          caught.code === "PAYLOAD_TOO_LARGE" ||
+          (caught.code === "INVALID_INPUT" && caught.field === "photos")
         )
           setError(t.review.tooManyPhotos);
         else setError(t.review.error);

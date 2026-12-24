@@ -11,7 +11,7 @@ const timeWindowSchema = z
   })
   .strict()
   .superRefine((window, ctx) => {
-    if (!isValidTimeWindow(window)) {
+    if (window.enabled && !isValidTimeWindow(window)) {
       ctx.addIssue({
         code: "custom",
         path: ["end"],

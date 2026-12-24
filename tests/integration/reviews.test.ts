@@ -1,6 +1,7 @@
 import { DateTime } from "luxon";
 import { beforeEach, describe, expect, it } from "vitest";
 import { POST as postReview } from "@/app/api/bookings/[id]/review/route";
+import { GET as getImage } from "@/app/api/images/[...path]/route";
 import { getAdminDb, getAdminStorage } from "@/lib/server/firebase-admin";
 import { listBookings } from "@/lib/server/bookings";
 import { getProviderDetail } from "@/lib/server/providers";
@@ -337,5 +338,43 @@ describe("review submission", () => {
       .bucket()
       .getFiles({ prefix: `reviews/${bookingId}/` });
     expect(files).toHaveLength(1);
+  });
+
+  it("serves a review photo for a booking whose ID uses real Firestore auto-ID characters", async () => {
+    const provider = await signUpTestUser("Maya Provider");
+    await seedProviderRecord(provider.uid);
+    const booker = await seedBooker();
+    // Firestore auto IDs are base62, unlike the UUIDs used by older seed helpers.
+    const bookingId = "PGT7HjIbjzhG8GhuwIO0";
+    await seedBookingRecord({
+      id: bookingId,
+      providerId: provider.uid,
+      bookerId: booker.uid,
+      date: isoYesterday(),
+      status: "confirmed",
+      withLocks: false,
+    });
+
+    const response = await submitReview(booker, bookingId, {
+      rating: 5,
+      photos: [tinyPngFile("review.png")],
+    });
+    expect(response.status).toBe(201);
+    const review = await getAdminDb()
+      .collection("reviews")
+      .doc(bookingId)
+      .get();
+    const photoPath = (review.data() as { photoPaths: string[] })
+      .photoPaths[0];
+
+    const image = await getImage(
+      new Request(`http://localhost:3000/api/images/${photoPath}`),
+      { params: Promise.resolve({ path: photoPath.split("/") }) },
+    );
+    expect(image.status).toBe(200);
+    expect(image.headers.get("content-type")).toBe("image/png");
+    expect(
+      Buffer.from(await image.arrayBuffer()).subarray(0, 8),
+    ).toEqual(tinyPngBytes().subarray(0, 8));
   });
 });

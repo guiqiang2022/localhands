@@ -77,9 +77,21 @@ export async function updateUserLocale(
   uid: string,
   locale: Locale,
 ): Promise<UserDto> {
-  const ref = getAdminDb().collection("users").doc(uid);
-  await ref.update({ locale, updatedAt: new Date() });
-  const snapshot = await ref.get();
-  if (!snapshot.exists) throw new Error("User document disappeared.");
-  return toUserDto(snapshot.data() as UserDocument);
+  const db = getAdminDb();
+  const ref = db.collection("users").doc(uid);
+  const providerRef = db.collection("providers").doc(uid);
+  const data = await db.runTransaction(async (transaction) => {
+    const snapshot = await transaction.get(ref);
+    if (!snapshot.exists) throw new Error("User document disappeared.");
+    const provider = await transaction.get(providerRef);
+    const now = new Date();
+    transaction.update(ref, { locale, updatedAt: now });
+    if (provider.exists) transaction.update(providerRef, { locale });
+    return {
+      ...(snapshot.data() as UserDocument),
+      locale,
+      updatedAt: now,
+    };
+  });
+  return toUserDto(data);
 }

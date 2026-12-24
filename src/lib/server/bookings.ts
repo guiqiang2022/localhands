@@ -254,13 +254,16 @@ export async function transitionBooking(
   actorId: string,
   bookingId: string,
   input: BookingActionInput,
-  now: Date = new Date(),
+  fixedNow?: Date,
 ): Promise<void> {
   const db = getAdminDb();
   const { timeZone } = bookingClockConfig();
   const bookingRef = db.collection("bookings").doc(bookingId);
 
   await db.runTransaction(async (transaction) => {
+    // Evaluate the deadline on every attempt, including Firestore retries that
+    // may happen after a period boundary has passed.
+    const now = fixedNow ?? new Date();
     const snapshot = await transaction.get(bookingRef);
     if (!snapshot.exists) throw new ApiError("NOT_FOUND", 404);
     const booking = snapshot.data() as BookingRecord;

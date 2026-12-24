@@ -22,6 +22,7 @@ export function SearchForm({
   const addressId = `search-address-${baseId}`;
   const addressHelpId = `search-address-help-${baseId}`;
   const radiusId = `search-radius-${baseId}`;
+  const radiusListId = `search-radius-list-${baseId}`;
   const keywordId = `search-keyword-${baseId}`;
   const keywordHelpId = `search-keyword-help-${baseId}`;
   const initialRadius = String(initial?.radiusKm ?? "10");
@@ -65,18 +66,26 @@ export function SearchForm({
           <label className="label" htmlFor={radiusId}>
             {t.search.radiusLabel}
           </label>
-          <select
+          <input
             id={radiusId}
             name="radiusKm"
-            className="select"
+            type="number"
+            className="input"
             defaultValue={initialRadius}
-          >
+            min={1}
+            max={100}
+            step={1}
+            inputMode="numeric"
+            list={radiusListId}
+            required
+          />
+          <datalist id={radiusListId}>
             {radiusOptions.map((value) => (
               <option key={value} value={value}>
                 {interpolate(t.search.kmValue, { km: value })}
               </option>
             ))}
-          </select>
+          </datalist>
         </div>
         <div className="search-field search-field-keyword">
           <label className="label" htmlFor={keywordId}>

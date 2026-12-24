@@ -25,6 +25,8 @@ export const en = {
     retry: "Try again",
     required: "Required",
     optional: "Optional",
+    morning: "Morning",
+    afternoon: "Afternoon",
     skipToContent: "Skip to main content",
     offlineNote:
       "LocalHands never handles payments. Pay your provider offline.",
@@ -122,6 +124,90 @@ export const en = {
     ratingSummaryOne: "Rated {rating} out of 5 from 1 review",
     noReviews: "No reviews yet",
     viewDetails: "View service and calendar",
+  },
+  providerDetail: {
+    backToSearch: "Back to search",
+    serviceRadius: "Serves neighbours within {km} km",
+    distanceFromSearch: "{distance} from the address you searched",
+    workSampleAlt: "Work sample from {name}",
+    aboutTitle: "About this service",
+    chooseTitle: "Choose a day and time",
+    chooseIntro:
+      "Available dates show morning and afternoon options. Your slot is held the moment you submit your request.",
+    calendarLoadError: "We couldn't load the calendar. Please try again.",
+    reviewsTitle: "What neighbours say",
+    reviewsEmpty: "No reviews yet. This provider is just getting started.",
+    reviewPhotoAlt: "Photo from {name}'s review",
+    offlineNote:
+      "LocalHands doesn't handle payment. You settle the service fee with {name} offline.",
+  },
+  calendar: {
+    loading: "Loading the calendar…",
+    previousMonth: "Previous month",
+    nextMonth: "Next month",
+    weekdays: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
+    periodButtonLabel: "Choose {date}, {period}",
+    periodBookedLabel: "{date}, {period} is already booked",
+    booked: "Booked",
+    monthEmpty: "No open times are left in this month. Try the next month.",
+    selectedLabel: "Selected slot",
+    selectedEmpty: "Pick an available date, then choose morning or afternoon.",
+    continue: "Continue to booking",
+  },
+  booking: {
+    pageTitle: "Request this booking",
+    backToProvider: "Back to provider",
+    summaryTitle: "Your selected slot",
+    signInTitle: "Sign in to request this slot",
+    signInBody:
+      "Your choice is still here. Sign in, then finish your request.",
+    signInCta: "Sign in to continue",
+    formTitle: "Your contact details",
+    formIntro:
+      "We only share these details with the provider for this booking.",
+    name: "Your name",
+    email: "Email for confirmation",
+    phone: "Phone number",
+    address: "Service address",
+    addressHelp:
+      "Tell us where the service should happen. It starts from your search address.",
+    doorNumber: "House or unit number",
+    doorNumberHelp: "Include an apartment, suite, or unit if it applies.",
+    note: "Note for your provider",
+    noteHelp: "Optional. Anything they should know before arriving.",
+    submit: "Request this booking",
+    submitting: "Sending request…",
+    priceLabel: "Quoted price",
+    offlineNote:
+      "No payment is taken here. You pay the provider offline after the service.",
+    successTitle: "Request sent. Your slot is held.",
+    successBody: "{provider} will confirm an arrival time by email.",
+    successReference: "Booking reference: {id}",
+    viewBookings: "View my bookings",
+    invalidSlotTitle: "This booking link is incomplete.",
+    invalidSlotBody:
+      "Go back to the provider's calendar and choose an available date and morning or afternoon.",
+    loadErrorTitle: "We couldn't load this provider.",
+    errors: {
+      slotTaken:
+        "That slot was just booked by someone else. Go back and choose another time.",
+      bookerBusy:
+        "You already have a booking at that date and time. Choose a different slot.",
+      slotUnavailable:
+        "That time is no longer available. Go back and choose another slot.",
+      outsideArea:
+        "That service address is outside this provider's service area.",
+      addressNotFound:
+        "We couldn't find that service address. Check it and try again.",
+      invalid: "Check the highlighted details and try again.",
+      auth: "Please sign in again to finish your booking.",
+      generic: "We couldn't send your request. Please try again.",
+    },
+  },
+  notFound: {
+    title: "That page isn't here.",
+    body: "It might have moved, or the link may be incomplete.",
+    cta: "Back home",
   },
 };
 

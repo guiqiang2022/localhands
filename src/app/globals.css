@@ -1372,3 +1372,594 @@ img {
     width: 100%;
   }
 }
+
+/* Provider detail, calendar, booking and reviews */
+.provider-page {
+  padding-block: 1.25rem clamp(3rem, 6vw, 5rem);
+}
+
+.back-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-block-end: 0.65rem;
+  color: var(--ink-soft);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.back-link:hover {
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-color: var(--sun);
+  text-decoration-thickness: 3px;
+  text-underline-offset: 0.28rem;
+}
+
+.provider-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: clamp(1.6rem, 4vw, 3.5rem);
+  align-items: center;
+  padding-block: 0.8rem 2.4rem;
+}
+
+.provider-photo {
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 28px;
+  background: var(--paper-deep);
+  box-shadow: var(--shadow-soft);
+}
+
+.provider-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.provider-summary {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.7rem;
+}
+
+.provider-summary h1 {
+  max-width: 15ch;
+  font-size: clamp(2.5rem, 5vw, 4.6rem);
+  line-height: 0.95;
+}
+
+.provider-byline {
+  color: var(--ink-soft);
+  font-weight: 600;
+}
+
+.provider-facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem 1.2rem;
+}
+
+.provider-price {
+  font-family: var(--font-heading-family);
+  font-size: clamp(1.8rem, 3vw, 2.4rem);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+
+.provider-distance {
+  color: var(--ink-soft);
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+.provider-description {
+  max-width: 42rem;
+  color: var(--ink-soft);
+  font-size: 1.05rem;
+  line-height: 1.6;
+}
+
+.provider-radius {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.34rem 0.72rem;
+  border: 1px solid rgba(12, 117, 88, 0.25);
+  border-radius: 999px;
+  background: var(--leaf-soft);
+  color: var(--ink-soft);
+  font-size: 0.89rem;
+  font-weight: 650;
+}
+
+.provider-offline-note {
+  max-width: 39rem;
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+
+.booking-section,
+.reviews-section {
+  padding-block: clamp(2rem, 4vw, 3rem);
+  border-top: 1px solid var(--line);
+}
+
+.section-heading > p:not(.kicker) {
+  max-width: 44rem;
+  margin-block-start: 0.6rem;
+  color: var(--ink-soft);
+}
+
+.calendar-card {
+  padding: clamp(0.8rem, 2vw, 1.5rem);
+}
+
+.calendar-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-block-end: 1rem;
+}
+
+.calendar-head h3 {
+  font-size: clamp(1.3rem, 2.4vw, 1.8rem);
+}
+
+.calendar-nav {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border: 1px solid var(--line-strong);
+  border-radius: 50%;
+  background: #fff;
+  color: var(--ink);
+  font-size: 1.1rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.calendar-nav:hover:not(:disabled) {
+  border-color: var(--cobalt);
+  background: rgba(36, 83, 230, 0.07);
+}
+
+.calendar-nav:disabled {
+  cursor: not-allowed;
+  opacity: 0.32;
+}
+
+.calendar-weekdays,
+.calendar-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 0.45rem;
+}
+
+.calendar-weekdays {
+  margin-block-end: 0.35rem;
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 650;
+  text-align: center;
+}
+
+.calendar-grid {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.calendar-day {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 6.7rem;
+  padding: 0.45rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fff;
+}
+
+.calendar-day-blank {
+  min-height: 0;
+  border-color: transparent;
+  background: transparent;
+}
+
+.calendar-day-quiet {
+  background: var(--paper);
+  color: var(--muted);
+}
+
+.calendar-date {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 8px;
+  font-family: var(--font-heading-family);
+  font-size: 1.08rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.calendar-today {
+  background: var(--sun);
+  color: var(--ink);
+}
+
+.calendar-periods {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin-block-start: auto;
+}
+
+.calendar-period {
+  width: 100%;
+  min-height: 2rem;
+  padding: 0.2rem 0.25rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 7px;
+  background: #fff;
+  color: var(--ink);
+  font-size: 0.78rem;
+  font-weight: 650;
+  line-height: 1.1;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.calendar-period-available:hover {
+  border-color: var(--cobalt);
+  background: rgba(36, 83, 230, 0.08);
+}
+
+.calendar-period-available.is-selected {
+  border-color: var(--cobalt);
+  background: var(--cobalt);
+  color: #fff;
+}
+
+.calendar-period-available.is-selected:focus-visible {
+  outline-color: var(--sun);
+}
+
+.calendar-period-booked {
+  border-color: var(--line);
+  background: var(--paper-deep);
+  color: var(--muted);
+  font-weight: 500;
+  cursor: not-allowed;
+}
+
+.calendar-month-empty {
+  margin-block-start: 0.9rem;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.calendar-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.9rem 1.2rem;
+  margin-block-start: 1.25rem;
+  padding-block-start: 1.1rem;
+  border-top: 1px solid var(--line);
+}
+
+.calendar-summary .kicker {
+  margin-block-end: 0.25rem;
+}
+
+.calendar-selected-text {
+  max-width: 42rem;
+  color: var(--ink);
+  font-family: var(--font-heading-family);
+  font-size: 1.1rem;
+  font-weight: 650;
+}
+
+.reviews-empty {
+  max-width: 40rem;
+  color: var(--ink-soft);
+}
+
+.review-list {
+  display: grid;
+  gap: 0.9rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.review-card {
+  padding: clamp(1rem, 2vw, 1.4rem);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--surface);
+}
+
+.review-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.9rem;
+  margin-block-end: 0.6rem;
+}
+
+.review-comment {
+  max-width: 48rem;
+  color: var(--ink-soft);
+  line-height: 1.65;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.review-photos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin: 0.85rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.review-photos li {
+  overflow: hidden;
+  width: 8rem;
+  height: 6.2rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--paper-deep);
+}
+
+.review-photos img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.booking-page {
+  padding-block: 1.25rem clamp(3rem, 6vw, 5rem);
+}
+
+.booking-heading {
+  padding-block: 0.8rem 1.4rem;
+}
+
+.booking-heading h1 {
+  font-size: clamp(2.5rem, 5vw, 4.2rem);
+}
+
+.booking-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+  gap: clamp(1.2rem, 3vw, 2rem);
+  align-items: start;
+}
+
+.booking-summary {
+  position: sticky;
+  top: 6rem;
+  border-color: var(--ink);
+  background: var(--ink);
+  color: #f8fbf7;
+}
+
+.booking-summary .kicker {
+  margin-block-end: 0.45rem;
+  color: var(--sun);
+}
+
+.booking-summary h2 {
+  margin-block-end: 0.35rem;
+  font-size: clamp(1.8rem, 3vw, 2.5rem);
+}
+
+.booking-provider {
+  color: #cddae1;
+  font-weight: 600;
+}
+
+.booking-facts {
+  display: grid;
+  gap: 0.75rem;
+  margin-block: 1.25rem;
+  padding-block: 1rem;
+  border-block: 1px solid rgba(255, 255, 255, 0.17);
+}
+
+.booking-facts dt {
+  color: #a9bdc9;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.booking-facts dd {
+  margin: 0.2rem 0 0;
+  color: #fff;
+  font-weight: 650;
+}
+
+.booking-summary .booking-offline-note {
+  color: #dce8e8;
+}
+
+.booking-offline-note {
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+
+.booking-form-panel h2 {
+  font-size: clamp(1.8rem, 3vw, 2.4rem);
+}
+
+.booking-form-intro {
+  margin-block: 0.6rem 1.3rem;
+  color: var(--ink-soft);
+}
+
+.booking-two-col {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.8rem;
+}
+
+.booking-submit {
+  width: 100%;
+  margin-block-start: 0.35rem;
+}
+
+.sign-in-gate {
+  display: grid;
+  gap: 0.8rem;
+  justify-items: start;
+  max-width: 48rem;
+}
+
+.sign-in-gate h2 {
+  font-size: clamp(1.8rem, 3vw, 2.4rem);
+}
+
+.sign-in-gate p {
+  color: var(--ink-soft);
+}
+
+.booking-success {
+  display: grid;
+  gap: 0.8rem;
+  justify-items: start;
+  max-width: 48rem;
+}
+
+.booking-success h1 {
+  font-size: clamp(2rem, 4vw, 3.2rem);
+}
+
+.booking-success p {
+  color: var(--ink-soft);
+}
+
+.success-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 3rem;
+  height: 3rem;
+  border-radius: 50%;
+  background: var(--sun);
+  color: var(--ink);
+  font-size: 1.45rem;
+  font-weight: 700;
+}
+
+.booking-reference {
+  font-family: ui-monospace, "Cascadia Code", monospace;
+  font-size: 0.82rem;
+  overflow-wrap: anywhere;
+}
+
+.error-panel h1,
+.error-panel h2 {
+  margin-block-end: 0.45rem;
+  font-size: clamp(1.6rem, 3vw, 2.3rem);
+}
+
+.error-panel p {
+  margin-block-end: 1rem;
+}
+
+.loading-line {
+  padding-block: 2rem;
+  color: var(--ink-soft);
+}
+
+.not-found {
+  padding-block: clamp(3rem, 8vw, 7rem);
+}
+
+.not-found-code {
+  margin-block-end: 0.8rem;
+  color: var(--cobalt);
+  font-family: var(--font-heading-family);
+  font-size: clamp(5rem, 16vw, 11rem);
+  font-weight: 700;
+  line-height: 0.8;
+  letter-spacing: -0.07em;
+}
+
+.not-found h1 {
+  font-size: clamp(2.2rem, 5vw, 4rem);
+}
+
+.not-found p:not(.not-found-code) {
+  max-width: 36rem;
+  margin-block: 0.8rem 1.4rem;
+  color: var(--ink-soft);
+}
+
+@media (max-width: 900px) {
+  .provider-hero {
+    grid-template-columns: 1fr;
+  }
+
+  .provider-photo {
+    max-height: 28rem;
+  }
+
+  .booking-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .booking-summary {
+    position: static;
+  }
+}
+
+@media (max-width: 720px) {
+  .calendar-grid,
+  .calendar-weekdays {
+    gap: 0.22rem;
+  }
+
+  .calendar-weekdays {
+    font-size: 0.7rem;
+  }
+
+  .calendar-day {
+    min-height: 5.9rem;
+    padding: 0.24rem 0.17rem;
+    border-radius: 8px;
+  }
+
+  .calendar-date {
+    width: 1.55rem;
+    height: 1.55rem;
+    font-size: 0.88rem;
+  }
+
+  .calendar-period {
+    min-height: 1.85rem;
+    padding: 0.1rem 0.08rem;
+    border-radius: 5px;
+    font-size: 0.58rem;
+    line-height: 1.05;
+    white-space: normal;
+  }
+
+  .booking-two-col {
+    grid-template-columns: 1fr;
+  }
+}

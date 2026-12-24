@@ -2181,3 +2181,296 @@ img {
     width: 100%;
   }
 }
+
+/* Dashboards, booking actions, and reviews */
+.dashboard-page {
+  padding-block: 0 clamp(3rem, 6vw, 5rem);
+}
+
+.dashboard-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-block-end: 1.35rem;
+}
+
+.dashboard-tab {
+  min-height: 48px;
+  padding: 0.6rem 1rem;
+  border: 1.5px solid var(--line-strong);
+  border-radius: 12px;
+  background: transparent;
+  color: var(--ink-soft);
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.dashboard-tab:hover {
+  border-color: var(--ink);
+  background: var(--surface);
+}
+
+.dashboard-tab.is-active {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: #fff;
+}
+
+.loading-inline {
+  margin-block-end: 0.8rem;
+  color: var(--muted);
+  font-size: 0.86rem;
+}
+
+.booking-list {
+  display: grid;
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.booking-card {
+  display: grid;
+  gap: 0.9rem;
+  padding: clamp(1.1rem, 2.6vw, 1.7rem);
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  background: var(--surface);
+  box-shadow: var(--shadow-soft);
+}
+
+.booking-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem 1.2rem;
+}
+
+.booking-card-head .kicker {
+  margin-block-end: 0.35rem;
+}
+
+.booking-card-head h3 {
+  font-size: clamp(1.5rem, 2.7vw, 2.05rem);
+}
+
+.booking-card-provider {
+  margin-block-start: 0.2rem;
+  color: var(--ink-soft);
+  font-weight: 600;
+}
+
+.status-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.27rem 0.66rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.status-pending {
+  border-color: rgba(140, 97, 0, 0.32);
+  background: var(--sun-soft);
+  color: #6a4a00;
+}
+
+.status-confirmed {
+  border-color: rgba(12, 117, 88, 0.3);
+  background: var(--leaf-soft);
+  color: #07543f;
+}
+
+.status-declined,
+.status-cancelled {
+  background: var(--paper-deep);
+  color: var(--ink-soft);
+}
+
+.status-expired {
+  border-color: rgba(180, 35, 44, 0.25);
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.booking-facts-inline {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: 0.7rem 1.5rem;
+  margin: 0;
+  padding-block: 0.85rem;
+  border-block: 1px solid var(--line);
+}
+
+.booking-facts-inline dt,
+.booking-contact dt {
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.booking-facts-inline dd,
+.booking-contact dd {
+  margin: 0.2rem 0 0;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.booking-ref {
+  color: var(--muted);
+  font-family: ui-monospace, "Cascadia Code", monospace;
+  font-size: 0.74rem;
+  overflow-wrap: anywhere;
+}
+
+.booking-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0.75rem;
+}
+
+.booking-actions {
+  display: grid;
+  gap: 0.65rem;
+}
+
+.arrival-form {
+  display: grid;
+  gap: 0.4rem;
+  max-width: 32rem;
+}
+
+.arrival-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.arrival-row .select {
+  flex: 1 1 9rem;
+  width: auto;
+}
+
+.contact-block {
+  padding: 1rem;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--paper);
+}
+
+.contact-block h4 {
+  margin-block-end: 0.55rem;
+  font-size: 1.05rem;
+}
+
+.booking-contact {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: 0.6rem 1.4rem;
+  margin: 0;
+}
+
+.booking-note {
+  padding: 0.65rem 0.8rem;
+  border-inline-start: 3px solid var(--sun);
+  border-radius: 0 8px 8px 0;
+  background: var(--sun-soft);
+  color: var(--ink-soft);
+  overflow-wrap: anywhere;
+}
+
+.review-details {
+  padding-block-start: 0.85rem;
+  border-top: 1px solid var(--line);
+}
+
+.review-details summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--cobalt-deep);
+  font-weight: 650;
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 0.2rem;
+  cursor: pointer;
+}
+
+.review-form {
+  display: grid;
+  gap: 0.9rem;
+  margin-block-start: 1rem;
+  padding: 1rem;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--paper);
+}
+
+.review-form h3 {
+  font-size: 1.3rem;
+}
+
+.review-intro {
+  color: var(--ink-soft);
+  font-size: 0.9rem;
+}
+
+.rating-field {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.rating-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-block-start: 0.45rem;
+}
+
+.rating-option {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  min-width: 3.4rem;
+  min-height: 2.9rem;
+  padding: 0.35rem 0.65rem;
+  border: 1.5px solid var(--line-strong);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--ink-soft);
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.rating-option:hover {
+  border-color: var(--cobalt);
+}
+
+.rating-option.is-selected {
+  border-color: var(--ink);
+  background: var(--sun);
+  color: var(--ink);
+}
+
+.rating-option:focus-within {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.reviewed-note {
+  color: var(--leaf);
+  font-weight: 650;
+}
+
+.review-photo-button {
+  align-self: flex-start;
+  cursor: pointer;
+}

@@ -273,6 +273,83 @@ export const en = {
       generic: "We couldn't save your profile. Please try again.",
     },
   },
+  dashboard: {
+    title: "Your bookings",
+    intro:
+      "Keep track of requests you've made and the help you've offered.",
+    signInTitle: "Sign in to see your bookings",
+    signInBody:
+      "Use the same account you booked with to see your requests and confirmations.",
+    signInCta: "Sign in to continue",
+    loading: "Loading your bookings…",
+    loadError: "We couldn't load your bookings. Please try again.",
+    bookerTab: "My bookings",
+    providerTab: "Requests for me",
+    tabCount: "{label} ({count})",
+    bookerEmptyTitle: "No bookings yet.",
+    bookerEmptyBody:
+      "Find a nearby neighbour and choose a morning or afternoon to get started.",
+    findHelp: "Find help",
+    providerEmptyTitle: "Offer your skills first.",
+    providerEmptyBody:
+      "Publish a service profile to start receiving booking requests.",
+    offerSkills: "Offer your skills",
+    providerNoRequests:
+      "No requests yet. When someone books you, their request and contact details will appear here.",
+    status: {
+      pending: "Waiting for confirmation",
+      confirmed: "Confirmed",
+      declined: "Declined",
+      cancelled: "Cancelled",
+      expired: "Expired",
+    },
+    priceLabel: "Price",
+    arrivalLabel: "Arrival time",
+    arrivalPending: "Not confirmed yet",
+    cancelBooking: "Cancel booking",
+    cancelling: "Cancelling…",
+    confirmArrival: "Confirm arrival",
+    confirming: "Confirming…",
+    declining: "Declining…",
+    declineBooking: "Decline",
+    arrivalSelectLabel: "Confirmed arrival time",
+    confirmHint:
+      "Choose when you'll arrive, then confirm. The booker gets an email with this time.",
+    noArrivalsLeft:
+      "No arrival times are left in this period. You can decline the request.",
+    reviewed: "You've reviewed this service.",
+    leaveReview: "Leave a review",
+    viewService: "View service",
+    actionError:
+      "We couldn't update this booking. Refresh the page and try again.",
+    actionAuth: "Please sign in again to update this booking.",
+    actionExpired: "This booking can no longer be changed.",
+    bookingRef: "Reference: {id}",
+    contactTitle: "Booker contact",
+    doorNumberLabel: "Door / unit",
+  },
+  review: {
+    title: "Leave a review",
+    intro:
+      "How did it go? Your rating is required; a comment and photos are optional.",
+    ratingLabel: "Your rating",
+    ratingOption: "{rating} out of 5",
+    commentLabel: "Your comments",
+    commentPlaceholder: "What should other neighbours know?",
+    commentHelp: "Optional. Up to 1000 characters.",
+    photosLabel: "Add photos",
+    photosHelp:
+      "Optional. Up to 3 JPEG, PNG, or WebP images, each up to 5 MB.",
+    photoCount: "{count} of 3 photos chosen",
+    submit: "Submit review",
+    submitting: "Submitting…",
+    ratingRequired: "Choose a rating from 1 to 5 stars.",
+    tooManyPhotos: "Choose up to 3 photos.",
+    error: "We couldn't submit your review. Please try again.",
+    notEligible:
+      "This booking can't be reviewed now. Refresh the page to check its status.",
+    exists: "You've already reviewed this booking.",
+  },
   notFound: {
     title: "That page isn't here.",
     body: "It might have moved, or the link may be incomplete.",

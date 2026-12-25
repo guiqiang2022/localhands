@@ -130,9 +130,10 @@ export const reviewCreateSchema = z
     comment: z.string().trim().max(1000).optional().default(""),
     photoPaths: z
       .array(z.string().trim().min(1).max(500))
-      .max(3)
+      .max(1)
       .optional()
       .default([]),
+    beforePhotoPath: z.string().trim().min(1).max(500).optional(),
   })
   .strict();
 

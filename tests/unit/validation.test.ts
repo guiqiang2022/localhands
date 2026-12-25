@@ -245,7 +245,7 @@ describe("booking and review validation", () => {
     expect(() => validateBookingInput({ ...booking, serviceId: "  " })).toThrow();
   });
 
-  it("accepts rating only, rating plus comment, and up to three photos", () => {
+  it("accepts rating only, rating plus comment, and one result photo", () => {
     expect(validateReviewInput({ rating: 5 })).toMatchObject({
       rating: 5,
       comment: "",
@@ -258,9 +258,17 @@ describe("booking and review validation", () => {
       validateReviewInput({
         rating: 3,
         comment: "Good",
-        photoPaths: ["reviews/b/a.png", "reviews/b/b.png", "reviews/b/c.png"],
+        photoPaths: ["reviews/b/result.png"],
+        beforePhotoPath: "reviews/b/before.png",
       }).photoPaths,
-    ).toHaveLength(3);
+    ).toHaveLength(1);
+    expect(
+      validateReviewInput({
+        rating: 3,
+        photoPaths: ["reviews/b/result.png"],
+        beforePhotoPath: "reviews/b/before.png",
+      }).beforePhotoPath,
+    ).toBe("reviews/b/before.png");
   });
 
   it("rejects missing/out-of-range/non-integer ratings and too many photos", () => {
@@ -272,7 +280,7 @@ describe("booking and review validation", () => {
     expect(() =>
       validateReviewInput({
         rating: 5,
-        photoPaths: ["a", "b", "c", "d"],
+        photoPaths: ["a", "b"],
       }),
     ).toThrow();
     expect(() =>

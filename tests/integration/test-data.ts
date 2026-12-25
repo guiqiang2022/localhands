@@ -99,6 +99,8 @@ export async function seedBookingRecord(options: {
   availabilitySnapshot?: TimeWindow;
   arrivalTime?: string;
   withLocks?: boolean;
+  photoPath?: string;
+  photoContentType?: BookingRecord["photoContentType"];
 }): Promise<string> {
   const id = options.id ?? randomUUID();
   const period = options.period ?? "morning";
@@ -133,6 +135,14 @@ export async function seedBookingRecord(options: {
       lng: -79.3832,
       formattedAddress: "123 King St W, Toronto, ON M5H 1A1, Canada",
     },
+    ...(options.photoPath
+      ? {
+          photoPath: options.photoPath,
+          ...(options.photoContentType
+            ? { photoContentType: options.photoContentType }
+            : {}),
+        }
+      : {}),
     ...(options.arrivalTime ? { arrivalTime: options.arrivalTime } : {}),
     createdAt: new Date("2026-12-01T12:00:00Z"),
     updatedAt: new Date("2026-12-01T12:00:00Z"),

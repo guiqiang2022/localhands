@@ -28,7 +28,7 @@ export async function assertReviewEligible(
   bookerId: string,
   bookingId: string,
   now: Date = new Date(),
-): Promise<void> {
+): Promise<BookingRecord> {
   const db = getAdminDb();
   const { timeZone } = bookingClockConfig();
   const snapshot = await db.collection("bookings").doc(bookingId).get();
@@ -37,6 +37,7 @@ export async function assertReviewEligible(
   requireReviewEligible(bookerId, booking, now, timeZone);
   const review = await db.collection("reviews").doc(bookingId).get();
   if (review.exists) throw new ApiError("REVIEW_EXISTS", 409);
+  return booking;
 }
 
 export async function createReview(
@@ -81,6 +82,10 @@ export async function createReview(
       | undefined;
     const reviewerName =
       userData?.displayName?.trim() || "Neighbour";
+    const beforePhotoPath =
+      input.photoPaths.length > 0 && booking.photoPath
+        ? input.beforePhotoPath
+        : undefined;
 
     transaction.set(reviewRef, {
       bookingId,
@@ -90,6 +95,7 @@ export async function createReview(
       rating: input.rating,
       comment: input.comment,
       photoPaths: input.photoPaths,
+      ...(beforePhotoPath ? { beforePhotoPath } : {}),
       reviewerName,
       createdAt: now,
     });

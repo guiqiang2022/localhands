@@ -162,7 +162,7 @@ describe("review submission", () => {
     const response = await submitReview(booker, bookingId, {
       rating: 4,
       comment: "  Lovely work  ",
-      photos: [tinyPngFile("one.png"), tinyPngFile("two.png")],
+      photos: [tinyPngFile("one.png")],
     });
     expect(response.status).toBe(201);
     const review = await getAdminDb()
@@ -171,7 +171,7 @@ describe("review submission", () => {
       .get();
     const data = review.data() as { photoPaths: string[]; comment: string };
     expect(data.comment).toBe("Lovely work");
-    expect(data.photoPaths).toHaveLength(2);
+    expect(data.photoPaths).toHaveLength(1);
     for (const path of data.photoPaths) {
       expect(path).toMatch(
         new RegExp(`^reviews/${bookingId}/[0-9a-f-]+\\.png$`),
@@ -188,8 +188,8 @@ describe("review submission", () => {
       comment: "Lovely work",
       reviewerName: "Alex Booker",
     });
-    expect(detail.reviews[0].photoUrls).toHaveLength(2);
-    for (let index = 0; index < 2; index += 1) {
+    expect(detail.reviews[0].photoUrls).toHaveLength(1);
+    for (let index = 0; index < 1; index += 1) {
       const url = detail.reviews[0].photoUrls[index];
       expect(url).toBe(
         `/api/reviews/${bookingId}/photo?kind=result&index=${index}`,
@@ -487,8 +487,6 @@ describe("review submission", () => {
       photos: [
         tinyPngFile("1.png"),
         tinyPngFile("2.png"),
-        tinyPngFile("3.png"),
-        tinyPngFile("4.png"),
       ],
     });
     expect(tooMany.status).toBe(400);

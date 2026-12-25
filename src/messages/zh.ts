@@ -36,7 +36,7 @@ export const zh: Messages = {
   },
   auth: {
     title: "登录 LocalHands",
-    intro: "使用 Google 或 Apple 账户登录，即可预约服务或发布你的手艺。",
+    intro: "使用 Google 账户登录，即可预约服务或发布你的手艺。",
     google: "使用 Google 继续",
     apple: "使用 Apple 继续",
     opening: "正在登录…",
@@ -189,7 +189,7 @@ export const zh: Messages = {
     pageIntro: "告诉邻居你能做什么、可以去哪里、什么时候有空。之后随时可以修改。",
     editIntro: "更新你的服务内容、服务范围、可服务时间或作品照片。",
     signInTitle: "登录后发布你的手艺",
-    signInBody: "使用 Google 或 Apple 账户登录，登录后会直接回到这份表格。",
+    signInBody: "使用 Google 账户登录，登录后会直接回到这份表格。",
     signInCta: "登录并继续",
     loading: "正在加载你的服务资料…",
     loadError: "服务资料加载失败，请再试一次。",

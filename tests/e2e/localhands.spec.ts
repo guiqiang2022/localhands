@@ -213,6 +213,10 @@ test("complete neighbourhood booking, confirmation, notification and review jour
   await bookerPage
     .getByRole("link", { name: "Sign in to continue" })
     .click();
+  await expect(bookerPage.locator(".auth-provider-button")).toHaveCount(1);
+  await expect(
+    bookerPage.getByRole("button", { name: /Apple/ }),
+  ).toHaveCount(0);
   await devSignIn(bookerPage, BOOKER_EMAIL);
   await expect(bookerPage.locator("#booking-name")).toBeVisible();
   await expect(bookerPage.locator("#booking-name")).toHaveValue("Alex Booker");

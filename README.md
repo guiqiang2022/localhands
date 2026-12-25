@@ -7,11 +7,11 @@ LocalHands 是一个中英文双语的邻里服务预订平台：服务提供者
 - 产品/技术设计：[docs/superpowers/specs/2026-12-24-localhands-design.md](docs/superpowers/specs/2026-12-24-localhands-design.md)
 - 实施计划：[docs/superpowers/plans/2026-12-24-localhands-implementation.md](docs/superpowers/plans/2026-12-24-localhands-implementation.md)
 
-> 当前生产 App Hosting 后端为 `localhands-1`（GitHub 自动部署）：Google 登录、Firestore/Storage、Google Geocoding 已配置；Apple 登录、Resend 与邮件 Cloud Functions 仍需后续配置。本地测试使用 Firebase Emulator 和 outbox 邮件模式。
+> 当前生产 App Hosting 后端为 `localhands-1`（GitHub 自动部署）：Google 登录、Firestore/Storage、Google Geocoding 已配置；Apple 登录入口暂时隐藏（等待付费 Apple Developer 账号），Resend 与邮件 Cloud Functions 仍需后续配置。本地测试使用 Firebase Emulator 和 outbox 邮件模式。
 
 ## 已实现的功能
 
-- Google / Apple 登录入口（Firebase Auth Web SDK）；Firebase Auth 模拟器下额外显示本地邮箱/密码测试登录。
+- Google 登录入口（Firebase Auth Web SDK）；Apple 登录 UI 暂时隐藏，代码保留 provider 支持；Firebase Auth 模拟器下额外显示本地邮箱/密码测试登录。
 - 提供者：常见服务类型或自定义类型、服务标题/描述/价格、一张作品照片、地址定位、1–100 km 服务半径、工作日/周末各自的时间范围。
 - 预订者：按地址/邮编、距离与关键词搜索；结果同时满足“搜索半径”和“提供者服务半径”，按直线距离升序，显示服务内容、价格、平均评分与评价数。
 - 可预约日历：月历展示；当天至少提前 60 分钟；工作日 14:00 开始的时窗只会开放下午；已被预订的时段立即变为不可选。
@@ -176,10 +176,10 @@ firebase emulators:exec --only auth,firestore,storage,functions --project demo-l
 
 ## 启用真实服务（生产上线前）
 
-以下为生产环境配置记录。Firebase 项目、Google 登录、Firestore/Storage 规则、Google Geocoding、App Hosting 已配置；Apple 登录与 Resend/邮件函数仍未完成：
+以下为生产环境配置记录。Firebase 项目、Google 登录、Firestore/Storage 规则、Google Geocoding、App Hosting 已配置；Apple 登录入口暂时隐藏，Resend/邮件函数仍未完成：
 
 1. **Firebase 项目**：`.firebaserc` 指向 `localhands-70f5a`。给项目启用 Blaze 计划（App Hosting 必需）并启用 Authentication。
-2. **登录方式**：在 Firebase Console → Authentication → Sign-in method 启用 Google；按 Apple 要求配置 Service ID / Team ID / Key ID / 私钥后启用 Apple。给 App Hosting 域名与 `localhost` 加入 Authorized domains。
+2. **登录方式**：在 Firebase Console → Authentication → Sign-in method 启用 Google；给 App Hosting 域名与 `localhost` 加入 Authorized domains。Apple 登录入口暂时不显示，等付费 Apple Developer 账号配置好 Service ID / Team ID / Key ID / 私钥后，再恢复 `sign-in/page.tsx` 中的 Apple 按钮。
 3. **Web SDK 配置**：把真实 `NEXT_PUBLIC_FIREBASE_*` 写入 App Hosting 环境或 `web-app/.env.local`；`NEXT_PUBLIC_USE_EMULATORS=0`。
 4. **地址 → 坐标**：启用 Google Maps Geocoding API，设置 `GEOCODER_MODE=google`、`GOOGLE_MAPS_API_KEY`（建议限制为该 API），保持 `APP_COUNTRY=CA` 或改成目标国家。
 5. **邮件**：创建 Resend 账号和 API Key；`firebase functions:secrets:set RESEND_API_KEY`。为 Functions 配置 `MAIL_FROM`（已验证的发件域）、`APP_BASE_URL`（真实 https 站点）、`MAIL_MODE=resend`。

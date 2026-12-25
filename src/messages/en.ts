@@ -37,7 +37,7 @@ export const en = {
   auth: {
     title: "Sign in to LocalHands",
     intro:
-      "Use your Google or Apple account to book help or offer your skills.",
+      "Use your Google account to book help or offer your skills.",
     google: "Continue with Google",
     apple: "Continue with Apple",
     opening: "Signing you in…",
@@ -216,7 +216,7 @@ export const en = {
       "Update your service, service area, availability, or work photo.",
     signInTitle: "Sign in to offer your skills",
     signInBody:
-      "Use your Google or Apple account. You'll come right back to this form.",
+      "Use your Google account. You'll come right back to this form.",
     signInCta: "Sign in to continue",
     loading: "Loading your service profile…",
     loadError: "We couldn't load your service profile. Please try again.",

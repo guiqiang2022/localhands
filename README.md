@@ -183,7 +183,7 @@ firebase emulators:exec --only auth,firestore,storage,functions --project demo-l
 3. **Web SDK 配置**：把真实 `NEXT_PUBLIC_FIREBASE_*` 写入 App Hosting 环境或 `web-app/.env.local`；`NEXT_PUBLIC_USE_EMULATORS=0`。
 4. **地址 → 坐标**：启用 Google Maps Geocoding API，设置 `GEOCODER_MODE=google`、`GOOGLE_MAPS_API_KEY`（建议限制为该 API），保持 `APP_COUNTRY=CA` 或改成目标国家。
 5. **邮件**：创建 Resend 账号和 API Key；`firebase functions:secrets:set RESEND_API_KEY`。为 Functions 配置 `MAIL_FROM`（已验证的发件域）、`APP_BASE_URL`（真实 https 站点）、`MAIL_MODE=resend`。
-6. **App Hosting**：GitHub 后端 `localhands-1` 已连接 `guiqiang2022/localhands` 的 `main` 分支，根目录 `/`，站点为 `https://localhands-1--localhands-70f5a.us-central1.hosted.app`。生产环境变量与 Secret 引用已写入 [apphosting.yaml](apphosting.yaml)。本地 CLI 配置的 `firebase.json` `apphosting.rootDir` 为 `/web-app`、`backendId` 为 `localhands-1`。Secret 授权示例：
+6. **App Hosting**：GitHub 后端 `localhands-1` 已连接 `guiqiang2022/localhands` 的 `main` 分支，根目录 `/`，站点为 `https://localhands.app`（默认地址 `https://localhands-1--localhands-70f5a.us-central1.hosted.app` 也可访问）。生产环境变量与 Secret 引用已写入 [apphosting.yaml](apphosting.yaml)。本地 CLI 配置的 `firebase.json` `apphosting.rootDir` 为 `/web-app`、`backendId` 为 `localhands-1`。Secret 授权示例：
 
    ```powershell
    firebase apphosting:secrets:set GOOGLE_MAPS_API_KEY

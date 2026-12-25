@@ -7,6 +7,12 @@ runConfig:
   # cpu: 1
   # memoryMiB: 512
 
+env:
+  - variable: GOOGLE_MAPS_API_KEY
+    secret: GOOGLE_MAPS_API_KEY
+    availability:
+      - RUNTIME
+
 # Configure these before the first production rollout. NEXT_PUBLIC_* values
 # are inlined into the browser bundle, so they must be available at BUILD time.
 #

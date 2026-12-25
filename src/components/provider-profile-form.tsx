@@ -540,7 +540,6 @@ export function ProviderProfileForm({
                   setFormError(null);
                   clearError("contactEmail");
                 }}
-                aria-describedby="provider-contact-email-help"
                 aria-invalid={Boolean(errors.contactEmail) || undefined}
                 aria-errormessage={
                   errors.contactEmail
@@ -548,9 +547,6 @@ export function ProviderProfileForm({
                     : undefined
                 }
               />
-              <span className="help" id="provider-contact-email-help">
-                {t.providerForm.contactEmailHelp}
-              </span>
               {errors.contactEmail && (
                 <span
                   className="field-error"

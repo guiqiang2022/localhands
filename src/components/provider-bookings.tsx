@@ -3,6 +3,7 @@
 import type { BookingView } from "@/lib/server/bookings";
 import { formatCalendarDate, formatMoney } from "@/lib/i18n/format";
 import { BookingActions } from "./booking-actions";
+import { BookingPhoto } from "./booking-photo";
 import { useI18n } from "./i18n-provider";
 
 export function ProviderBookings({
@@ -106,6 +107,15 @@ export function ProviderBookings({
                   <strong>{t.dashboard.noteFromBooker}:</strong>{" "}
                   {booking.contact.note}
                 </p>
+              )}
+              {booking.hasPhoto && (
+                <figure className="booking-photo-block">
+                  <BookingPhoto
+                    bookingId={booking.id}
+                    alt={t.dashboard.bookingPhotoLabel}
+                  />
+                  <figcaption>{t.dashboard.bookingPhotoLabel}</figcaption>
+                </figure>
               )}
               <BookingActions
                 booking={booking}

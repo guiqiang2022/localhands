@@ -576,6 +576,9 @@ describe("review submission", () => {
       .get();
     const photoPath = (review.data() as { photoPaths: string[] })
       .photoPaths[0];
+    expect(photoPath).toMatch(
+      new RegExp(`^reviews/${bookingId}/[0-9a-f-]+\\.png$`),
+    );
 
     const detail = await getProviderDetail(provider.uid);
     const gatedUrl = detail.reviews[0].photoUrls[0];

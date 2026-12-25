@@ -1,8 +1,15 @@
 "use client";
 
 import type { User } from "firebase/auth";
+import Image from "next/image";
 import Link from "next/link";
-import { useState, type FormEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type FormEvent,
+} from "react";
 import { ApiClientError, apiRequest } from "@/lib/client/api";
 import type { PublicService } from "@/lib/domain/search";
 import type { Period } from "@/lib/domain/types";
@@ -23,12 +30,18 @@ interface BookingFormProps {
   returnTo: string;
 }
 
+const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
+const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"];
+
 function failureFor(
   error: unknown,
   t: Messages,
 ): { message: string; field?: string } {
   if (!(error instanceof ApiClientError)) {
     return { message: t.booking.errors.generic };
+  }
+  if (error.code === "INVALID_INPUT" && error.field === "photo") {
+    return { message: t.booking.errors.photo, field: "photo" };
   }
   switch (error.code) {
     case "SLOT_TAKEN":
@@ -49,6 +62,10 @@ function failureFor(
       return { message: t.booking.errors.auth };
     case "INVALID_INPUT":
       return { message: t.booking.errors.invalid, field: error.field };
+    case "INVALID_IMAGE":
+    case "IMAGE_TOO_LARGE":
+    case "PAYLOAD_TOO_LARGE":
+      return { message: t.booking.errors.photo, field: "photo" };
     default:
       return { message: t.booking.errors.generic };
   }
@@ -103,6 +120,16 @@ function SignedInBookingForm({
     field?: string;
   } | null>(null);
   const [bookingId, setBookingId] = useState<string | null>(null);
+  const [photoFile, setPhotoFile] = useState<File | null>(null);
+  const [photoPreview, setPhotoPreview] = useState<string | null>(null);
+  const previewUrl = useRef<string | null>(null);
+  const photoInput = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (previewUrl.current) URL.revokeObjectURL(previewUrl.current);
+    };
+  }, []);
 
   if (bookingId) {
     return (
@@ -138,24 +165,46 @@ function SignedInBookingForm({
     event.preventDefault();
     setSubmitting(true);
     setFailure(null);
+    if (
+      photoFile &&
+      (photoFile.size > MAX_PHOTO_BYTES ||
+        (photoFile.type !== "" && !PHOTO_TYPES.includes(photoFile.type)))
+    ) {
+      setFailure({ message: t.booking.errors.photo, field: "photo" });
+      return;
+    }
     try {
       const token = await getIdToken();
-      const result = await apiRequest<{ bookingId: string }>("/api/bookings", {
-        method: "POST",
-        token,
-        body: {
-          providerId: service.providerId,
-          serviceId: service.serviceId,
-          date,
-          period,
-          bookerName: form.bookerName.trim(),
-          email: form.email.trim(),
-          phone: form.phone.trim(),
-          address: form.address.trim(),
-          doorNumber: form.doorNumber.trim(),
-          ...(form.note.trim() ? { note: form.note.trim() } : {}),
-        },
-      });
+      const payload = {
+        providerId: service.providerId,
+        serviceId: service.serviceId,
+        date,
+        period,
+        bookerName: form.bookerName.trim(),
+        email: form.email.trim(),
+        phone: form.phone.trim(),
+        address: form.address.trim(),
+        doorNumber: form.doorNumber.trim(),
+        ...(form.note.trim() ? { note: form.note.trim() } : {}),
+      };
+      const result = photoFile
+        ? await apiRequest<{ bookingId: string }>("/api/bookings", {
+            method: "POST",
+            token,
+            formData: (() => {
+              const body = new FormData();
+              for (const [key, value] of Object.entries(payload)) {
+                body.set(key, value);
+              }
+              body.set("photo", photoFile);
+              return body;
+            })(),
+          })
+        : await apiRequest<{ bookingId: string }>("/api/bookings", {
+            method: "POST",
+            token,
+            body: payload,
+          });
       setBookingId(result.bookingId);
     } catch (error) {
       setFailure(failureFor(error, t));
@@ -167,6 +216,41 @@ function SignedInBookingForm({
   function updateField(field: keyof typeof form, value: string) {
     setForm((previous) => ({ ...previous, [field]: value }));
     if (failure?.field === field) setFailure(null);
+  }
+
+  function handlePhotoChange(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0] ?? null;
+    if (previewUrl.current) URL.revokeObjectURL(previewUrl.current);
+    previewUrl.current = null;
+    if (!file) {
+      setPhotoFile(null);
+      setPhotoPreview(null);
+      return;
+    }
+    if (
+      file.size > MAX_PHOTO_BYTES ||
+      (file.type !== "" && !PHOTO_TYPES.includes(file.type))
+    ) {
+      setPhotoFile(null);
+      setPhotoPreview(null);
+      setFailure({ message: t.booking.errors.photo, field: "photo" });
+      event.target.value = "";
+      return;
+    }
+    const url = URL.createObjectURL(file);
+    previewUrl.current = url;
+    setPhotoFile(file);
+    setPhotoPreview(url);
+    if (failure?.field === "photo") setFailure(null);
+  }
+
+  function removePhoto() {
+    if (previewUrl.current) URL.revokeObjectURL(previewUrl.current);
+    previewUrl.current = null;
+    setPhotoFile(null);
+    setPhotoPreview(null);
+    if (photoInput.current) photoInput.current.value = "";
+    if (failure?.field === "photo") setFailure(null);
   }
 
   const dateLabel = formatCalendarDate(date, locale);
@@ -316,7 +400,67 @@ function SignedInBookingForm({
               {t.booking.noteHelp}
             </span>
           </div>
-          {failure && (
+          <div className="field booking-photo-field">
+            <label className="label" htmlFor="booking-photo">
+              {t.booking.photoLabel}
+            </label>
+            <div className="photo-picker">
+              {photoPreview && (
+                <Image
+                  src={photoPreview}
+                  alt={t.booking.photoPreviewAlt}
+                  width={220}
+                  height={150}
+                  unoptimized
+                  className="photo-picker-preview"
+                />
+              )}
+              <div className="photo-picker-controls">
+                <label
+                  className="btn btn-secondary btn-small photo-button"
+                  htmlFor="booking-photo"
+                >
+                  {photoFile
+                    ? t.booking.photoChange
+                    : t.booking.photoChoose}
+                  <input
+                    ref={photoInput}
+                    id="booking-photo"
+                    name="photo"
+                    className="visually-hidden"
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    onChange={handlePhotoChange}
+                    aria-describedby="booking-photo-help"
+                    aria-invalid={failure?.field === "photo" || undefined}
+                    aria-errormessage={
+                      failure?.field === "photo"
+                        ? "booking-photo-error"
+                        : undefined
+                    }
+                  />
+                </label>
+                {photoFile && (
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-small"
+                    onClick={removePhoto}
+                  >
+                    {t.booking.photoRemove}
+                  </button>
+                )}
+              </div>
+            </div>
+            <span className="help" id="booking-photo-help">
+              {t.booking.photoHelp}
+            </span>
+            {failure?.field === "photo" && (
+              <span className="field-error" id="booking-photo-error" role="alert">
+                {failure.message}
+              </span>
+            )}
+          </div>
+          {failure && failure.field !== "photo" && (
             <p className="form-error" role="alert">
               {failure.message}
             </p>

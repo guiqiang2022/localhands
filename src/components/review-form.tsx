@@ -1,6 +1,9 @@
 "use client";
 
+import Image from "next/image";
 import {
+  useEffect,
+  useRef,
   useState,
   type ChangeEvent,
   type FormEvent,
@@ -9,6 +12,9 @@ import { ApiClientError, apiRequest } from "@/lib/client/api";
 import { interpolate } from "@/lib/i18n/format";
 import { useAuth } from "./auth-provider";
 import { useI18n } from "./i18n-provider";
+
+const MAX_RESULT_PHOTO_BYTES = 5 * 1024 * 1024;
+const RESULT_PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
 export function ReviewForm({
   bookingId,
@@ -21,10 +27,19 @@ export function ReviewForm({
   const { getIdToken } = useAuth();
   const [rating, setRating] = useState<number | null>(null);
   const [comment, setComment] = useState("");
-  const [photos, setPhotos] = useState<File[]>([]);
+  const [photo, setPhoto] = useState<File | null>(null);
+  const [photoPreview, setPhotoPreview] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const previewUrl = useRef<string | null>(null);
+  const photoInput = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (previewUrl.current) URL.revokeObjectURL(previewUrl.current);
+    };
+  }, []);
 
   if (submitted) {
     return (
@@ -34,8 +49,42 @@ export function ReviewForm({
     );
   }
 
-  function handlePhotos(event: ChangeEvent<HTMLInputElement>) {
-    setPhotos(Array.from(event.target.files ?? []));
+  function handlePhotoChange(event: ChangeEvent<HTMLInputElement>) {
+    const files = Array.from(event.target.files ?? []);
+    const file = files[0] ?? null;
+    if (previewUrl.current) URL.revokeObjectURL(previewUrl.current);
+    previewUrl.current = null;
+    if (
+      files.length > 1 ||
+      (file &&
+        (file.size > MAX_RESULT_PHOTO_BYTES ||
+          (file.type !== "" && !RESULT_PHOTO_TYPES.includes(file.type))))
+    ) {
+      setPhoto(null);
+      setPhotoPreview(null);
+      setError(t.review.photoError);
+      event.target.value = "";
+      return;
+    }
+    if (!file) {
+      setPhoto(null);
+      setPhotoPreview(null);
+      setError(null);
+      return;
+    }
+    const url = URL.createObjectURL(file);
+    previewUrl.current = url;
+    setPhoto(file);
+    setPhotoPreview(url);
+    setError(null);
+  }
+
+  function removePhoto() {
+    if (previewUrl.current) URL.revokeObjectURL(previewUrl.current);
+    previewUrl.current = null;
+    setPhoto(null);
+    setPhotoPreview(null);
+    if (photoInput.current) photoInput.current.value = "";
     setError(null);
   }
 
@@ -46,17 +95,13 @@ export function ReviewForm({
       setError(t.review.ratingRequired);
       return;
     }
-    if (photos.length > 3) {
-      setError(t.review.tooManyPhotos);
-      return;
-    }
     setSubmitting(true);
     try {
       const token = await getIdToken();
       const formData = new FormData();
       formData.set("rating", String(rating));
       if (comment.trim()) formData.set("comment", comment.trim());
-      for (const photo of photos) formData.append("photos", photo);
+      if (photo) formData.set("photos", photo);
       await apiRequest(`/api/bookings/${bookingId}/review`, {
         method: "POST",
         token,
@@ -71,9 +116,11 @@ export function ReviewForm({
           setError(t.review.notEligible);
         else if (
           caught.code === "PAYLOAD_TOO_LARGE" ||
+          caught.code === "INVALID_IMAGE" ||
+          caught.code === "IMAGE_TOO_LARGE" ||
           (caught.code === "INVALID_INPUT" && caught.field === "photos")
         )
-          setError(t.review.tooManyPhotos);
+          setError(t.review.photoError);
         else setError(t.review.error);
       } else {
         setError(t.review.error);
@@ -136,21 +183,52 @@ export function ReviewForm({
           </span>
         </div>
         <div className="field">
-          <span className="label">{t.review.photosLabel}</span>
-          <label className="btn btn-secondary btn-small photo-button review-photo-button">
-            {t.review.photosLabel}
-            <input
-              className="visually-hidden"
-              type="file"
-              name="photos"
-              accept="image/jpeg,image/png,image/webp"
-              multiple
-              onChange={handlePhotos}
-            />
+          <label className="label" htmlFor={`review-photo-${bookingId}`}>
+            {t.review.resultPhotoLabel}
           </label>
-          <span className="help">{t.review.photosHelp}</span>
-          <span className="help">
-            {interpolate(t.review.photoCount, { count: photos.length })}
+          <div className="photo-picker">
+            {photoPreview && (
+              <Image
+                src={photoPreview}
+                alt={t.review.resultPhotoPreviewAlt}
+                width={220}
+                height={150}
+                unoptimized
+                className="photo-picker-preview"
+              />
+            )}
+            <div className="photo-picker-controls">
+              <label
+                className="btn btn-secondary btn-small photo-button review-photo-button"
+                htmlFor={`review-photo-${bookingId}`}
+              >
+                {photo
+                  ? t.review.resultPhotoChange
+                  : t.review.resultPhotoChoose}
+                <input
+                  ref={photoInput}
+                  id={`review-photo-${bookingId}`}
+                  className="visually-hidden"
+                  type="file"
+                  name="photos"
+                  accept="image/jpeg,image/png,image/webp"
+                  onChange={handlePhotoChange}
+                  aria-describedby={`review-photo-help-${bookingId}`}
+                />
+              </label>
+              {photo && (
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-small"
+                  onClick={removePhoto}
+                >
+                  {t.review.resultPhotoRemove}
+                </button>
+              )}
+            </div>
+          </div>
+          <span className="help" id={`review-photo-help-${bookingId}`}>
+            {t.review.resultPhotoHelp}
           </span>
         </div>
         {error && (

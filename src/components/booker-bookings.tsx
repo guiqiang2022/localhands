@@ -8,6 +8,7 @@ import {
   interpolate,
 } from "@/lib/i18n/format";
 import { BookingActions } from "./booking-actions";
+import { BookingPhoto } from "./booking-photo";
 import { useI18n } from "./i18n-provider";
 import { ReviewForm } from "./review-form";
 
@@ -86,6 +87,15 @@ export function BookerBookings({
               <p className="booking-ref">
                 {interpolate(t.dashboard.bookingRef, { id: booking.id })}
               </p>
+              {booking.hasPhoto && (
+                <figure className="booking-photo-block">
+                  <BookingPhoto
+                    bookingId={booking.id}
+                    alt={t.dashboard.bookingPhotoLabel}
+                  />
+                  <figcaption>{t.dashboard.bookingPhotoLabel}</figcaption>
+                </figure>
+              )}
               <div className="booking-card-actions">
                 <BookingActions
                   booking={booking}

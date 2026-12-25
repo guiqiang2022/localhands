@@ -256,23 +256,75 @@ export default async function ProviderDetailPage({
                 {review.comment && (
                   <p className="review-comment">{review.comment}</p>
                 )}
-                {review.photoUrls.length > 0 && (
-                  <ul className="review-photos">
-                    {review.photoUrls.map((photoUrl) => (
-                      <li key={photoUrl}>
+                {review.beforePhotoUrl && review.photoUrls.length > 0 ? (
+                  <>
+                    <div className="review-comparison">
+                      <figure className="review-comparison-item">
                         <Image
-                          src={photoUrl}
-                          alt={interpolate(t.providerDetail.reviewPhotoAlt, {
-                            name: review.reviewerName,
-                          })}
-                          width={220}
-                          height={170}
-                          sizes="180px"
+                          src={review.beforePhotoUrl}
+                          alt={t.providerDetail.beforePhotoAlt}
+                          width={360}
+                          height={260}
+                          sizes="(max-width: 640px) 100vw, 280px"
                           unoptimized
                         />
-                      </li>
-                    ))}
-                  </ul>
+                        <figcaption>
+                          {t.providerDetail.beforePhotoLabel}
+                        </figcaption>
+                      </figure>
+                      <figure className="review-comparison-item">
+                        <Image
+                          src={review.photoUrls[0]}
+                          alt={t.providerDetail.afterPhotoAlt}
+                          width={360}
+                          height={260}
+                          sizes="(max-width: 640px) 100vw, 280px"
+                          unoptimized
+                        />
+                        <figcaption>
+                          {t.providerDetail.afterPhotoLabel}
+                        </figcaption>
+                      </figure>
+                    </div>
+                    {review.photoUrls.length > 1 && (
+                      <ul className="review-photos">
+                        {review.photoUrls.slice(1).map((photoUrl) => (
+                          <li key={photoUrl}>
+                            <Image
+                              src={photoUrl}
+                              alt={interpolate(
+                                t.providerDetail.reviewPhotoAlt,
+                                { name: review.reviewerName },
+                              )}
+                              width={220}
+                              height={170}
+                              sizes="180px"
+                              unoptimized
+                            />
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </>
+                ) : (
+                  review.photoUrls.length > 0 && (
+                    <ul className="review-photos">
+                      {review.photoUrls.map((photoUrl) => (
+                        <li key={photoUrl}>
+                          <Image
+                            src={photoUrl}
+                            alt={interpolate(t.providerDetail.reviewPhotoAlt, {
+                              name: review.reviewerName,
+                            })}
+                            width={220}
+                            height={170}
+                            sizes="180px"
+                            unoptimized
+                          />
+                        </li>
+                      ))}
+                    </ul>
+                  )
                 )}
               </li>
             ))}

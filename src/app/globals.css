@@ -1811,6 +1811,41 @@ img {
   list-style: none;
 }
 
+.review-comparison {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.8rem;
+  max-width: 42rem;
+  margin: 0.9rem 0 0;
+}
+
+.review-comparison-item {
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--paper);
+}
+
+.review-comparison-item img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  background: var(--paper-deep);
+}
+
+.review-comparison-item figcaption {
+  padding: 0.5rem 0.75rem;
+  color: var(--ink-soft);
+  font-size: 0.78rem;
+  font-weight: 750;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
 .review-photos li {
   overflow: hidden;
   width: 8rem;
@@ -1904,6 +1939,31 @@ img {
 .booking-form-intro {
   margin-block: 0.6rem 1.3rem;
   color: var(--ink-soft);
+}
+
+.photo-picker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0.8rem;
+  margin-block-end: 0.4rem;
+}
+
+.photo-picker-preview {
+  width: min(100%, 13rem);
+  height: auto;
+  aspect-ratio: 3 / 2;
+  object-fit: cover;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--paper-deep);
+}
+
+.photo-picker-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
 }
 
 .booking-two-col {
@@ -2546,6 +2606,30 @@ img {
   background: var(--sun-soft);
   color: var(--ink-soft);
   overflow-wrap: anywhere;
+}
+
+.booking-photo-block {
+  display: grid;
+  justify-items: start;
+  gap: 0.4rem;
+  margin: 0;
+}
+
+.booking-photo-block figcaption {
+  color: var(--ink-soft);
+  font-size: 0.82rem;
+  font-weight: 650;
+}
+
+.booking-photo {
+  display: block;
+  width: min(100%, 18rem);
+  height: auto;
+  aspect-ratio: 3 / 2;
+  object-fit: cover;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--paper-deep);
 }
 
 .review-details {

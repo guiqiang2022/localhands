@@ -93,8 +93,10 @@ function SignInView() {
   const [showPassword, setShowPassword] = useState(false);
 
   useEffect(() => {
-    if (!loading && user && !user.isAnonymous) router.replace(next);
-  }, [loading, user, next, router]);
+    if (!loading && user && !user.isAnonymous && pending !== "signup") {
+      router.replace(next);
+    }
+  }, [loading, user, next, router, pending]);
 
   async function run(kind: string, action: () => Promise<void>) {
     setError(null);
@@ -135,7 +137,10 @@ function SignInView() {
     );
   }
 
-  if (loading || (user && !user.isAnonymous && !error)) {
+  if (
+    loading ||
+    (user && !user.isAnonymous && !error && pending !== "signup")
+  ) {
     return (
       <div className="shell auth-shell">
         <p role="status">{loading ? t.common.loading : t.auth.redirecting}</p>
@@ -258,6 +263,7 @@ function SignInView() {
           <button
             type="button"
             className="link-button auth-mode-switch"
+            disabled={pending !== null}
             onClick={() => {
               setMode((current) => (current === "signup" ? "signin" : "signup"));
               setError(null);

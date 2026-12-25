@@ -2,6 +2,7 @@
 
 import {
   createUserWithEmailAndPassword,
+  deleteUser,
   GoogleAuthProvider,
   OAuthProvider,
   onAuthStateChanged,
@@ -28,6 +29,7 @@ import { useI18n } from "@/components/i18n-provider";
 interface AuthContextValue {
   user: User | null;
   loading: boolean;
+  authRevision: number;
   getIdToken: (forceRefresh?: boolean) => Promise<string>;
   signInWithGoogle: () => Promise<void>;
   signInWithApple: () => Promise<void>;
@@ -42,6 +44,7 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
+  const [authRevision, setAuthRevision] = useState(0);
   const { locale } = useI18n();
 
   useEffect(() => {
@@ -96,8 +99,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         password,
       );
       const displayName = email.split("@")[0]?.trim() || "Neighbour";
-      await updateProfile(credential.user, { displayName });
-      setUser(getFirebaseAuth().currentUser);
+      try {
+        await updateProfile(credential.user, { displayName });
+        setUser(getFirebaseAuth().currentUser);
+        setAuthRevision((revision) => revision + 1);
+      } catch (error) {
+        try {
+          await deleteUser(credential.user);
+        } catch {
+          await signOut(getFirebaseAuth()).catch(() => undefined);
+        }
+        setUser(getFirebaseAuth().currentUser);
+        setAuthRevision((revision) => revision + 1);
+        throw error;
+      }
     },
     [],
   );
@@ -121,6 +136,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       signUpWithEmail,
       signInAnonymously,
       signOutUser,
+      authRevision,
     }),
     [
       user,
@@ -132,6 +148,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       signUpWithEmail,
       signInAnonymously,
       signOutUser,
+      authRevision,
     ],
   );
 

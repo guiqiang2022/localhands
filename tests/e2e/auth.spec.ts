@@ -17,6 +17,15 @@ test("email registration, anonymous guest limit, and re-login to publish", async
   const email = "email.auth.e2e@example.com";
   const context = await browser.newContext({ locale: "en-CA" });
   const page = await context.newPage();
+  let signalUpdateStarted!: () => void;
+  const updateStarted = new Promise<void>((resolve) => {
+    signalUpdateStarted = resolve;
+  });
+  await page.route(/\/accounts:update(?:\?|$)/, async (route) => {
+    signalUpdateStarted();
+    await new Promise((resolve) => setTimeout(resolve, 1200));
+    await route.continue();
+  });
 
   await page.goto(
     `${APP_URL}/sign-in?next=${encodeURIComponent("/dashboard")}`,
@@ -39,6 +48,9 @@ test("email registration, anonymous guest limit, and re-login to publish", async
   await page.locator("#auth-email").fill(email);
   await page.locator("#auth-password").fill(E2E_PASSWORD);
   await page.locator('.auth-email-form button[type="submit"]').click();
+  await updateStarted;
+  await page.waitForTimeout(250);
+  expect(new URL(page.url()).pathname).toBe("/sign-in");
   await page.waitForURL("**/dashboard");
   await expect(page.locator(".auth-chip")).toHaveText("email.auth.e2e");
   expect((await e2eAuth.getUserByEmail(email)).displayName).toBe(
@@ -110,4 +122,34 @@ test("email registration, anonymous guest limit, and re-login to publish", async
     caret: "initial",
   });
   await mobileContext.close();
+});
+
+test("a failed display-name update does not leave a half-created email account", async ({
+  browser,
+}) => {
+  await resetE2EState();
+  const email = "profile.failure.e2e@example.com";
+  const context = await browser.newContext({ locale: "en-CA" });
+  const page = await context.newPage();
+  await page.route(/\/accounts:update(?:\?|$)/, async (route) => {
+    await route.abort("failed");
+  });
+  await page.goto(
+    `${APP_URL}/sign-in?next=${encodeURIComponent("/dashboard")}`,
+  );
+  await page
+    .getByRole("button", { name: "New here? Create an account" })
+    .click();
+  await page.locator("#auth-email").fill(email);
+  await page.locator("#auth-password").fill(E2E_PASSWORD);
+  await page.locator('.auth-email-form button[type="submit"]').click();
+  await expect(page.locator('.form-error[role="alert"]')).toContainText(
+    "complete that email sign-in",
+  );
+  const remains = await e2eAuth.getUserByEmail(email).then(
+    () => true,
+    () => false,
+  );
+  expect(remains).toBe(false);
+  await context.close();
 });

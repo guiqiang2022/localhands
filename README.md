@@ -6,19 +6,20 @@ LocalHands 是一个中英文双语的邻里服务预订平台：服务提供者
 
 - 产品/技术设计：[docs/superpowers/specs/2026-12-24-localhands-design.md](docs/superpowers/specs/2026-12-24-localhands-design.md)
 - 实施计划：[docs/superpowers/plans/2026-12-24-localhands-implementation.md](docs/superpowers/plans/2026-12-24-localhands-implementation.md)
+- 多服务提供者设计：[docs/superpowers/specs/2026-12-25-multi-service-provider-design.md](docs/superpowers/specs/2026-12-25-multi-service-provider-design.md)
 
 > 当前生产 App Hosting 后端为 `localhands-1`（GitHub 自动部署）：Google 登录、Firestore/Storage、Google Geocoding 已配置；Apple 登录入口暂时隐藏（等待付费 Apple Developer 账号），Resend 与邮件 Cloud Functions 仍需后续配置。本地测试使用 Firebase Emulator 和 outbox 邮件模式。
 
 ## 已实现的功能
 
 - Google 登录入口（Firebase Auth Web SDK）；Apple 登录 UI 暂时隐藏，代码保留 provider 支持；Firebase Auth 模拟器下额外显示本地邮箱/密码测试登录。
-- 提供者：常见服务类型或自定义类型、服务标题/描述/价格、一张作品照片、地址定位、1–100 km 服务半径、工作日/周末各自的时间范围。
-- 预订者：按地址/邮编、距离与关键词搜索；结果同时满足“搜索半径”和“提供者服务半径”，按直线距离升序，显示服务内容、价格、平均评分与评价数。
-- 可预约日历：月历展示；当天至少提前 60 分钟；工作日 14:00 开始的时窗只会开放下午；已被预订的时段立即变为不可选。
-- 原子预订锁：同一提供者的同一日期/时段只能成功一单；同一预订者同一日期/时段只能持有一个预订（Firestore transaction + 两个确定性锁文档）。
+- 提供者：一个账号发布 1–10 项服务。所有服务共用一个工作起点；每项服务独立设置类别/自定义类别、标题、描述、价格、作品照片、1–100 km 服务半径、工作日/周末可预约时间与评分。
+- 预订者：按地址/邮编、距离与关键词搜索；每条结果是具体服务，同时满足“搜索半径”和该服务的半径，按直线距离升序，显示服务内容、价格、该服务的平均评分与评价数。
+- 可预约日历：月历按所选服务的可预约时间计算，当天至少提前 60 分钟；已被任意服务占用的提供者/日期/时段在所有服务的日历上都会变为不可选。
+- 原子预订锁：同一提供者在同一日期/时段只能成功一单（不论选择哪项服务）；同一预订者同一日期/时段只能持有一个预订（Firestore transaction + 两个确定性锁文档）。预订快照保留所选服务的标题、类别、价格与时间窗。
 - 提供者确认到达时间、预订者取消、提供者拒绝；取消/拒绝释放锁。已确认是终态。
 - 新预订邮件给提供者，包含预订者姓名、电话、门牌号/单元、服务地址；确认后邮件给预订者，包含确认到达时间；两封邮件都提示线下付款。
-- 已确认且服务时段结束后的预订可评价：1–5 星必填，文字可选、最多 3 张照片可选；只有评分也合法；每单只能评价一次，并更新提供者评分聚合。
+- 已确认且服务时段结束后的预订可评价：1–5 星必填，文字可选、最多 3 张照片可选；只有评分也合法；每单只能评价一次，并只更新该预订所选服务的评分聚合。
 - JPEG/PNG/WebP 上传经服务端魔数、类型、大小检查；公开图片只经白名单代理读取。
 - 所有 UI、表单错误、状态、日期与邮件均支持 English / 简体中文；首次访问按 `Accept-Language` 自动选择，手动切换写入 cookie。
 - Firestore 与 Storage 安全规则默认拒绝所有客户端直连；业务数据只通过 `/api/*`（Admin SDK）访问，公开响应使用字段白名单。
@@ -165,14 +166,14 @@ firebase emulators:exec --only auth,firestore,storage,functions --project demo-l
 
 - 默认市场：`APP_TIMEZONE=America/Toronto`、`APP_COUNTRY=CA`、币种 `CAD`。时区只影响日期/时段判断，日期以 `YYYY-MM-DD` 字符串保存。
 - 上午 `[08:00,12:00)`、下午 `[13:00,18:00)`；到达时间 30 分钟格点；当天到达候选时间需至少提前 `BOOKING_LEAD_MINUTES`（默认 60）分钟。
-- 提供者确认/拒绝只能在预约时段结束前；预订者只能在时段开始前取消；同一日期+时段只能有一个 pending/confirmed 预订（提供者锁 + 预订者锁）。
-- 评价：仅该单预订者、仅 `confirmed` 且所订时段结束后可提交；评分必填整数 1–5；评论 ≤1000 字；最多 3 张照片、每张 ≤5 MB；每单仅一次。
+- 提供者确认/拒绝只能在预约时段结束前；预订者只能在时段开始前取消；同一提供者同一日期+时段只能有一个 pending/confirmed 预订（提供者锁跨服务共享 + 预订者锁）。
+- 评价：仅该单预订者、仅 `confirmed` 且所订时段结束后可提交；评分必填整数 1–5；评论 ≤1000 字；最多 3 张照片、每张 ≤5 MB；每单仅一次；评分/评价数按服务独立统计。
 - 公开 API 永不返回提供者邮箱、精确地址/坐标、手机号或预订联系方式。距离是直线距离（km），按 0.1 km 显示；v1 只保证不直出地址/坐标，不承诺抗距离三角定位。
 - Firestore 规则与 Storage 规则全部拒绝客户端直连；上传和图片读取都走服务端 Route Handler（`/api/images/...` 白名单代理）。
-- multipart 请求在解析前按有界流读取请求体（资料 6 MiB、评价 17 MiB），超限返回 `413 PAYLOAD_TOO_LARGE`；之后仍逐张检查 5 MB 上限、照片数量、类型和魔数。
+- multipart 请求在解析前按有界流读取请求体（资料 28 MiB、评价 17 MiB），超限返回 `413 PAYLOAD_TOO_LARGE`；资料保存可包含多项服务的作品图，之后仍逐张检查 5 MB 上限、类型和魔数。资料保存使用 `revision` 乐观并发和服务器签发的服务 ID，防止覆盖并发编辑或复活已删除的服务。
 - 登录后会把当前 UI 语言写回 `users.locale`；手动切换会同时同步 `users` 与已有的 `providers` 记录，预订创建邮件按提供者当前语言发送，确认邮件按预订者当前语言发送。
 - 登录后的 `next` 跳转只接受同源相对路径，拒绝协议相对 URL、反斜杠与其编码变体，避免开放重定向。
-- 无线上支付、退款、抽成；无管理后台、聊天、身份审核；一位提供者一个服务；已确认预订不支持改期/取消。完整范围见设计文档。
+- 无线上支付、退款、抽成；无管理后台、聊天、身份审核；已确认预订不支持改期/取消。完整范围见设计文档。
 
 ## 启用真实服务（生产上线前）
 
@@ -200,22 +201,22 @@ firebase emulators:exec --only auth,firestore,storage,functions --project demo-l
 
 ![按距离排序的搜索结果及评分](docs/screenshots/desktop-search-rated.png)
 
-![提供者月历：工作日仅下午、周末上午/下午](docs/screenshots/desktop-provider-calendar.png)
+![提供者的多项服务、共享日历与所选服务评价](docs/screenshots/desktop-provider-calendar.png)
 
 ![提供者收到的预订及联系方式](docs/screenshots/desktop-provider-dashboard.png)
 
-<img src="docs/screenshots/mobile-home.png" alt="移动端首页" width="260" /> <img src="docs/screenshots/mobile-provider-calendar.png" alt="移动端日历" width="260" />
+<img src="docs/screenshots/mobile-home.png" alt="移动端首页" width="260" /> <img src="docs/screenshots/mobile-provider-calendar.png" alt="移动端日历" width="260" /> <img src="docs/screenshots/mobile-provider-form.png" alt="移动端多服务工作表单" width="260" />
 
 ## API 概览
 
 | 路由 | 作用 |
 |---|---|
 | `GET/PATCH /api/me` | 当前用户、首次 upsert、保存语言 |
-| `GET/PUT /api/provider/profile` | 自己的服务资料 / multipart 新建更新（作品图） |
-| `GET /api/providers/[id]` | 公开详情 + 评价；`?origin=` 计算距离 |
-| `GET /api/providers/[id]/availability?month=YYYY-MM` | 按月可预约日历（公开字段） |
+| `GET/PUT /api/provider/profile` | 自己的资料与多项服务 / multipart + `revision` 新建更新（`photo:<clientKey>` 作品图） |
+| `GET /api/providers/[id]` | 公开提供者 + 服务列表 + 评价；`?origin=` 计算距离，`?service=` 选择服务 |
+| `GET /api/providers/[id]/availability?serviceId=...&month=YYYY-MM` | 所选服务的可预约日历，跨服务共享已占用时段（公开字段） |
 | `GET /api/search?address=&radiusKm=&q=` | 地址解析、双半径过滤、距离排序 |
-| `GET/POST /api/bookings` | 我的预订/收到的预订、创建预订（事务双锁） |
+| `GET/POST /api/bookings` | 我的预订/收到的预订、按 `serviceId` 创建预订（事务双锁） |
 | `PATCH /api/bookings/[id]` | `confirm` / `decline` / `cancel` |
 | `POST /api/bookings/[id]/review` | multipart 评分 + 可选点评 + 最多 3 张图 |
 | `GET /api/images/[...path]` | 作品图/评价图白名单代理 |

@@ -87,13 +87,6 @@ export async function seedSecondProvider(
     displayName: "Sam Second",
     contactEmail: "sam.e2e@example.com",
     locale: "en",
-    category: "handyman",
-    serviceTitle: "Shelf repair",
-    description: "Friendly shelf repair in your neighbourhood.",
-    priceCents: 4200,
-    currency: "CAD",
-    workPhotoPath,
-    workPhotoContentType: "image/png",
     serviceLocation: {
       input: "123 King St W, Toronto, ON",
       formattedAddress: "123 King St W, Toronto, ON, Canada",
@@ -101,14 +94,29 @@ export async function seedSecondProvider(
       lng: -79.3832,
     },
     locationPrecision: "ROOFTOP",
-    serviceRadiusKm: 15,
-    availability: {
-      weekday: { enabled: true, start: "09:00", end: "17:00" },
-      weekend: { enabled: true, start: "10:00", end: "16:00" },
-    },
-    ratingSum: 0,
-    ratingCount: 0,
-    ratingAvg: 0,
+    revision: 1,
+    services: [
+      {
+        id: "svc-shelf",
+        category: "handyman",
+        serviceTitle: "Shelf repair",
+        description: "Friendly shelf repair in your neighbourhood.",
+        priceCents: 4200,
+        currency: "CAD",
+        workPhotoPath,
+        workPhotoContentType: "image/png",
+        serviceRadiusKm: 15,
+        availability: {
+          weekday: { enabled: true, start: "09:00", end: "17:00" },
+          weekend: { enabled: true, start: "10:00", end: "16:00" },
+        },
+        ratingSum: 0,
+        ratingCount: 0,
+        ratingAvg: 0,
+        createdAt: new Date("2026-12-01T12:00:00Z"),
+        updatedAt: new Date("2026-12-01T12:00:00Z"),
+      },
+    ],
     createdAt: new Date("2026-12-01T12:00:00Z"),
     updatedAt: new Date("2026-12-01T12:00:00Z"),
   });
@@ -116,6 +124,7 @@ export async function seedSecondProvider(
 
 export async function seedPastConfirmedBooking(input: {
   providerId: string;
+  serviceId: string;
   bookerId: string;
   bookerEmail: string;
   bookerName: string;
@@ -124,6 +133,7 @@ export async function seedPastConfirmedBooking(input: {
   const id = ref.id;
   await ref.set({
     providerId: input.providerId,
+    serviceId: input.serviceId,
     bookerId: input.bookerId,
     serviceSnapshot: {
       title: "Home cleaning",

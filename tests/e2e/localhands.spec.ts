@@ -78,7 +78,7 @@ test("complete neighbourhood booking, confirmation, notification and review jour
   await createE2EUser(OTHER_BOOKER_EMAIL, "Jordan Lee", E2E_PASSWORD);
   const bookingDate = nextWeekday(2);
 
-  // Provider signs in and publishes a service profile with a photo.
+  // Provider signs in and publishes two independently configured services from one work base.
   const providerContext = await browser.newContext({ locale: "en-CA" });
   const providerPage = await providerContext.newPage();
   await providerPage.goto(
@@ -92,37 +92,53 @@ test("complete neighbourhood booking, confirmation, notification and review jour
   await providerPage
     .locator("#provider-contact-email")
     .fill(PROVIDER_EMAIL);
-  await providerPage.locator("#provider-category").selectOption("cleaning");
-  await providerPage
-    .locator("#provider-service-title")
-    .fill("Home cleaning");
-  await providerPage
-    .locator("#provider-description")
-    .fill("A careful clean for busy neighbours in the neighbourhood.");
-  await providerPage.locator("#provider-price").fill("55.50");
-  await providerPage.locator("#provider-photo").setInputFiles({
-    name: "work.png",
-    mimeType: "image/png",
-    buffer: workSample,
-  });
-  await expect(providerPage.locator(".photo-preview")).toBeVisible();
   await providerPage
     .locator("#provider-address")
     .fill("123 King St W, Toronto, ON");
-  await providerPage.locator("#provider-radius").fill("15");
-  await providerPage.locator("#weekday-start").fill("14:00");
-  await providerPage.locator("#weekday-end").fill("18:00");
+
+  await providerPage.locator("#service-0-category").selectOption("cleaning");
+  await providerPage.locator("#service-0-title").fill("Home cleaning");
+  await providerPage
+    .locator("#service-0-description")
+    .fill("A careful clean for busy neighbours in the neighbourhood.");
+  await providerPage.locator("#service-0-price").fill("55.50");
+  await providerPage.locator("#service-0-radius").fill("15");
+  await providerPage.locator("#service-0-weekday-start").fill("14:00");
+  await providerPage.locator("#service-0-weekday-end").fill("18:00");
+  await providerPage.locator("#service-0-photo").setInputFiles({
+    name: "work-cleaning.png",
+    mimeType: "image/png",
+    buffer: workSample,
+  });
+
+  await providerPage.locator("#provider-add-service").click();
+  await expect(providerPage.locator("#service-1-title")).toBeVisible();
+  await providerPage.locator("#service-1-category").selectOption("gardening");
+  await providerPage.locator("#service-1-title").fill("Garden rescue");
+  await providerPage
+    .locator("#service-1-description")
+    .fill("Help for the overgrown corner and tired beds.");
+  await providerPage.locator("#service-1-price").fill("35.00");
+  await providerPage.locator("#service-1-radius").fill("8");
+  await providerPage.locator("#service-1-weekday-start").fill("09:00");
+  await providerPage.locator("#service-1-weekday-end").fill("18:00");
+  await providerPage.locator("#service-1-photo").setInputFiles({
+    name: "work-garden.png",
+    mimeType: "image/png",
+    buffer: workSample,
+  });
+  await expect(providerPage.locator(".photo-preview")).toHaveCount(2);
   await providerPage.screenshot({
     path: "test-results/qa/desktop-provider-form.png",
     fullPage: true,
     caret: "initial",
   });
   await providerPage
-    .getByRole("button", { name: "Publish your service" })
+    .getByRole("button", { name: "Publish your services" })
     .click();
   await expect(
     providerPage.getByRole("heading", {
-      name: "Your service profile is saved.",
+      name: "Your services are saved.",
     }),
   ).toBeVisible();
   await expect(
@@ -131,7 +147,22 @@ test("complete neighbourhood booking, confirmation, notification and review jour
   const providerData = (
     await e2eDb.collection("providers").doc(providerUser.uid).get()
   ).data();
-  const workPhotoPath = String(providerData?.workPhotoPath);
+  const providerServices = providerData?.services as Array<{
+    id: string;
+    serviceTitle: string;
+    workPhotoPath: string;
+  }>;
+  expect(providerServices).toHaveLength(2);
+  const cleaningService = providerServices.find(
+    (service) => service.serviceTitle === "Home cleaning",
+  )!;
+  const gardenService = providerServices.find(
+    (service) => service.serviceTitle === "Garden rescue",
+  )!;
+  const cleaningServiceId = cleaningService.id;
+  const gardenServiceId = gardenService.id;
+  expect(cleaningServiceId).not.toBe(gardenServiceId);
+  const workPhotoPath = cleaningService.workPhotoPath;
   expect(workPhotoPath).toMatch(
     new RegExp(`^providers/${providerUser.uid}/work/.+\\.png$`),
   );
@@ -174,11 +205,22 @@ test("complete neighbourhood booking, confirmation, notification and review jour
   });
   await resultCard.locator(".result-title a").click();
   await bookerPage.waitForURL(
-    new RegExp(`/providers/${providerUser.uid}\\?origin=`),
+    new RegExp(`/providers/${providerUser.uid}\\?service=`),
+  );
+  expect(new URL(bookerPage.url()).searchParams.get("service")).toBe(
+    cleaningServiceId,
   );
   await expect(
     bookerPage.getByRole("heading", { level: 1, name: "Home cleaning" }),
   ).toBeVisible();
+  await expect(bookerPage.locator(".service-picker-card")).toHaveCount(2);
+  await expect(
+    bookerPage.locator(".service-picker-card.is-selected"),
+  ).toContainText("Home cleaning");
+  await expect(bookerPage.locator(".service-picker-card")).toContainText([
+    "Home cleaning",
+    "Garden rescue",
+  ]);
   await expect(
     bookerPage.getByText("Serves neighbours within 15 km"),
   ).toBeVisible();
@@ -219,6 +261,9 @@ test("complete neighbourhood booking, confirmation, notification and review jour
   ).toHaveCount(0);
   await devSignIn(bookerPage, BOOKER_EMAIL);
   await expect(bookerPage.locator("#booking-name")).toBeVisible();
+  await expect(bookerPage.locator(".booking-summary h2")).toHaveText(
+    "Home cleaning",
+  );
   await expect(bookerPage.locator("#booking-name")).toHaveValue("Alex Booker");
   await expect(bookerPage.locator("#booking-email")).toHaveValue(
     BOOKER_EMAIL,
@@ -312,6 +357,30 @@ test("complete neighbourhood booking, confirmation, notification and review jour
     expect(content).not.toContain("+1 (416) 555-0100");
   }
 
+  // The other service has its own morning offer, but the booked afternoon is provider-wide.
+  const gardenView = await browser.newPage({ locale: "en-CA" });
+  await gardenView.goto(
+    `${APP_URL}/providers/${providerUser.uid}?service=${gardenServiceId}`,
+  );
+  await expect(
+    gardenView.getByRole("heading", { level: 1, name: "Garden rescue" }),
+  ).toBeVisible();
+  await expect(gardenView.locator(".calendar-grid")).toBeVisible();
+  const blockedGardenCell = gardenView.locator(
+    `[data-date="${bookingDate}"]`,
+  );
+  await expect(
+    blockedGardenCell.locator(".calendar-period-booked"),
+  ).toHaveCount(1);
+  await expect(
+    blockedGardenCell.locator(".calendar-period-booked"),
+  ).toContainText("Booked");
+  await expect(
+    blockedGardenCell.locator(".calendar-period-available"),
+  ).toHaveCount(1);
+  await expect(blockedGardenCell).toContainText("Morning");
+  await gardenView.close();
+
   // The booker sees the confirmed arrival time in their dashboard.
   await bookerPage.getByRole("link", { name: "View my bookings" }).click();
   await bookerPage.waitForURL("**/dashboard?view=booker");
@@ -326,14 +395,17 @@ test("complete neighbourhood booking, confirmation, notification and review jour
   await expect(bookerCard).toContainText("14:30");
   await expect(bookerCard).toContainText("Maya Rivera");
 
-  // A second booker cannot claim the locked slot even when submitting directly.
+  // A second booker cannot claim the locked slot via another service of the same provider.
   const otherContext = await browser.newContext({ locale: "en-CA" });
   const otherPage = await otherContext.newPage();
-  const bookPath = `/providers/${providerUser.uid}/book?date=${bookingDate}&period=afternoon&origin=${encodeURIComponent("M5V 2T6")}`;
+  const bookPath = `/providers/${providerUser.uid}/book?serviceId=${gardenServiceId}&date=${bookingDate}&period=afternoon&origin=${encodeURIComponent("M5V 2T6")}`;
   await otherPage.goto(
     `${APP_URL}/sign-in?next=${encodeURIComponent(bookPath)}`,
   );
   await devSignIn(otherPage, OTHER_BOOKER_EMAIL);
+  await expect(otherPage.locator(".booking-summary h2")).toHaveText(
+    "Garden rescue",
+  );
   await expect(otherPage.locator("#booking-name")).toHaveValue("Jordan Lee");
   await otherPage.locator("#booking-phone").fill("+1 (416) 555-0199");
   await otherPage.locator("#booking-door").fill("Suite 9");
@@ -348,7 +420,7 @@ test("complete neighbourhood booking, confirmation, notification and review jour
   // The same booker cannot hold a second provider at the same date and period.
   await seedSecondProvider("second-provider-e2e", workPhotoPath);
   await bookerPage.goto(
-    `${APP_URL}/providers/second-provider-e2e/book?date=${bookingDate}&period=afternoon&origin=${encodeURIComponent("M5V 2T6")}`,
+    `${APP_URL}/providers/second-provider-e2e/book?serviceId=svc-shelf&date=${bookingDate}&period=afternoon&origin=${encodeURIComponent("M5V 2T6")}`,
   );
   await expect(bookerPage.locator("#booking-name")).toHaveValue("Alex Booker");
   await bookerPage.locator("#booking-phone").fill("+1 (416) 555-0100");
@@ -363,6 +435,7 @@ test("complete neighbourhood booking, confirmation, notification and review jour
   // A past confirmed booking is reviewable: choose a star rating, text, and one photo.
   const pastBookingId = await seedPastConfirmedBooking({
     providerId: providerUser.uid,
+    serviceId: cleaningServiceId,
     bookerId: bookerUser.uid,
     bookerEmail: BOOKER_EMAIL,
     bookerName: "Alex Booker",
@@ -401,7 +474,9 @@ test("complete neighbourhood booking, confirmation, notification and review jour
   expect(review.data()?.photoPaths).toHaveLength(1);
 
   const reviewPage = await browser.newPage({ locale: "en-CA" });
-  await reviewPage.goto(`${APP_URL}/providers/${providerUser.uid}`);
+  await reviewPage.goto(
+    `${APP_URL}/providers/${providerUser.uid}?service=${cleaningServiceId}`,
+  );
   await expect(
     reviewPage.getByText("Wonderful help and a spotless kitchen."),
   ).toBeVisible();
@@ -417,6 +492,18 @@ test("complete neighbourhood booking, confirmation, notification and review jour
     reviewPage.locator(".provider-facts .star-rating"),
   ).toContainText("5.0");
   await reviewPage.goto(
+    `${APP_URL}/providers/${providerUser.uid}?service=${gardenServiceId}`,
+  );
+  await expect(
+    reviewPage.getByRole("heading", { level: 1, name: "Garden rescue" }),
+  ).toBeVisible();
+  await expect(
+    reviewPage.locator(".provider-facts .star-rating"),
+  ).toContainText("No reviews yet");
+  await expect(
+    reviewPage.getByText("Wonderful help and a spotless kitchen."),
+  ).toHaveCount(0);
+  await reviewPage.goto(
     `${APP_URL}/search?address=M5V%202T6&radiusKm=10&q=Home%20cleaning`,
   );
   await expect(reviewPage.locator(".result-card")).toHaveCount(1);
@@ -426,6 +513,13 @@ test("complete neighbourhood booking, confirmation, notification and review jour
   await expect(
     reviewPage.locator(".result-card .star-rating"),
   ).toContainText("(1)");
+  await reviewPage.goto(
+    `${APP_URL}/search?address=M5V%202T6&radiusKm=10&q=Garden%20rescue`,
+  );
+  await expect(reviewPage.locator(".result-card")).toHaveCount(1);
+  await expect(
+    reviewPage.locator(".result-card .star-rating"),
+  ).toContainText("No reviews yet");
   await reviewPage.screenshot({
     path: "test-results/qa/desktop-search-rated.png",
     fullPage: true,
@@ -479,6 +573,27 @@ test("complete neighbourhood booking, confirmation, notification and review jour
     caret: "initial",
   });
   await mobileContext.close();
+
+  const mobileProviderContext = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    locale: "en-CA",
+  });
+  const mobileProviderPage = await mobileProviderContext.newPage();
+  await mobileProviderPage.goto(
+    `${APP_URL}/sign-in?next=${encodeURIComponent("/provider/onboarding")}`,
+  );
+  await devSignIn(mobileProviderPage, PROVIDER_EMAIL);
+  await expect(
+    mobileProviderPage.locator("#provider-display-name"),
+  ).toBeVisible();
+  await expect(mobileProviderPage.locator(".service-editor")).toHaveCount(2);
+  await noHorizontalOverflow(mobileProviderPage);
+  await mobileProviderPage.screenshot({
+    path: "test-results/qa/mobile-provider-form.png",
+    fullPage: true,
+    caret: "initial",
+  });
+  await mobileProviderContext.close();
 
   await providerContext.close();
   await bookerContext.close();

@@ -82,6 +82,7 @@ export interface ReviewView {
   serviceId: string;
   rating: number;
   comment: string;
+  beforePhotoUrl?: string;
   photoUrls: string[];
   reviewerName: string;
   createdAt: string | null;
@@ -197,15 +198,25 @@ export async function getOwnProvider(
   return record ? ownProviderProfile(record) : null;
 }
 
-function toReviewView(data: Record<string, unknown>): ReviewView {
+function toReviewView(id: string, data: Record<string, unknown>): ReviewView {
   const photoPaths = Array.isArray(data.photoPaths)
     ? data.photoPaths.filter((value): value is string => typeof value === "string")
     : [];
+  const encodedId = encodeURIComponent(id);
   return {
     serviceId: typeof data.serviceId === "string" ? data.serviceId : "",
     rating: Number(data.rating),
     comment: typeof data.comment === "string" ? data.comment : "",
-    photoUrls: photoPaths.map(imageUrlForPath),
+    ...(typeof data.beforePhotoPath === "string" &&
+    data.beforePhotoPath.length > 0
+      ? {
+          beforePhotoUrl: `/api/reviews/${encodedId}/photo?kind=before`,
+        }
+      : {}),
+    photoUrls: photoPaths.map(
+      (_, index) =>
+        `/api/reviews/${encodedId}/photo?kind=result&index=${index}`,
+    ),
     reviewerName:
       typeof data.reviewerName === "string" ? data.reviewerName : "Neighbour",
     createdAt: isoDate(data.createdAt),
@@ -242,7 +253,7 @@ export async function getProviderDetail(
     .where("providerId", "==", uid)
     .get();
   const reviews = reviewsSnapshot.docs
-    .map((doc) => toReviewView(doc.data()))
+    .map((doc) => toReviewView(doc.id, doc.data()))
     .sort((a, b) => (b.createdAt ?? "").localeCompare(a.createdAt ?? ""));
 
   return { provider, reviews };

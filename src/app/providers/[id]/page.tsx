@@ -74,7 +74,11 @@ export default async function ProviderDetailPage({
     ? `/search?address=${encodeURIComponent(origin)}`
     : "/search";
 
-  const searchFocused = Boolean(origin && requestedService);
+  const searchFocused =
+    Boolean(origin) &&
+    provider.services.some(
+      (service) => service.serviceId === requestedService,
+    );
   const otherServices = provider.services.filter(
     (service) => service.serviceId !== selected.serviceId,
   );
@@ -222,7 +226,10 @@ export default async function ProviderDetailPage({
       </section>
 
       {searchFocused && otherServices.length > 0 && (
-        <details className="provider-more-services">
+        <details
+          key={selected.serviceId}
+          className="provider-more-services"
+        >
           <summary>
             {interpolate(t.providerDetail.otherServices, {
               count: otherServices.length,

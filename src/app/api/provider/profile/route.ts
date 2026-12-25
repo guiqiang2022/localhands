@@ -97,7 +97,7 @@ export async function PUT(request: Request) {
     const existingById = new Map(
       (existingBefore?.services ?? []).map((service) => [service.id, service]),
     );
-    for (const service of input.services) {
+    for (const [index, service] of input.services.entries()) {
       if (service.id && !existingById.has(service.id)) {
         throw new ApiError("PROFILE_CONFLICT", 409);
       }
@@ -105,7 +105,7 @@ export async function PUT(request: Request) {
         ? existingById.get(service.id)
         : undefined;
       if (!photoByClientKey.has(service.clientKey) && !existingService) {
-        throw new ApiError("PHOTO_REQUIRED", 400, "photo");
+        throw new ApiError("PHOTO_REQUIRED", 400, `services.${index}.photo`);
       }
     }
 
@@ -118,11 +118,15 @@ export async function PUT(request: Request) {
 
     const uploaded: UploadedPhoto[] = [];
     try {
-      for (const service of input.services) {
+      for (const [index, service] of input.services.entries()) {
         const photo = photoByClientKey.get(service.clientKey);
         if (!photo) continue;
         const bytes = new Uint8Array(await photo.arrayBuffer());
-        const contentType = validateImageBytes(bytes, photo.type, "photo");
+        const contentType = validateImageBytes(
+          bytes,
+          photo.type,
+          `services.${index}.photo`,
+        );
         const path = providerWorkPath(actor.uid, contentType);
         await saveImage(path, bytes, contentType);
         uploaded.push({ clientKey: service.clientKey, path, contentType });
@@ -166,7 +170,7 @@ export async function PUT(request: Request) {
 
           const now = new Date();
           const nextServices: ServiceRecord[] = input.services.map(
-            (service) => {
+            (service, index) => {
               const currentService = service.id
                 ? currentById.get(service.id)
                 : undefined;
@@ -176,7 +180,11 @@ export async function PUT(request: Request) {
               const workPhotoContentType =
                 newPhoto?.contentType ?? currentService?.workPhotoContentType;
               if (!workPhotoPath || !workPhotoContentType) {
-                throw new ApiError("PHOTO_REQUIRED", 400, "photo");
+                throw new ApiError(
+                  "PHOTO_REQUIRED",
+                  400,
+                  `services.${index}.photo`,
+                );
               }
               return {
                 id: currentService?.id ?? randomUUID(),

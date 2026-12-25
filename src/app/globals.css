@@ -1436,11 +1436,37 @@ img {
   box-shadow: 0 0 0 2px rgba(36, 83, 230, 0.18);
 }
 
+.service-picker-photo {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--paper-deep);
+}
+
+.service-picker-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
 .service-picker-title {
   font-family: var(--font-heading-family);
   font-size: 1.4rem;
   line-height: 1.08;
   letter-spacing: -0.02em;
+}
+
+.service-picker-description {
+  color: var(--ink-soft);
+  font-size: 0.9rem;
+  line-height: 1.45;
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
 }
 
 .service-picker-meta {

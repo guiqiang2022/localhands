@@ -122,6 +122,7 @@ export const zh: Messages = {
     serviceRadius: "服务范围约 {km} 公里",
     distanceFromSearch: "距你搜索的地址 {distance}",
     workSampleAlt: "{name} 的作品照片",
+    serviceCardPhotoAlt: "{service} 的作品照片",
     aboutTitle: "关于这项服务",
     chooseTitle: "选一个日期和时段",
     chooseIntro: "有空的日期会显示上午和下午选项。提交预订后，时段立即为你锁定。",
@@ -204,6 +205,7 @@ export const zh: Messages = {
     serviceCardLabel: "服务 {number}",
     addService: "添加另一项服务",
     removeService: "移除这项服务",
+    removeServiceLabel: "移除服务 {number}",
     displayName: "邻居看到的名称",
     contactEmail: "接收预订的联系邮箱",
     contactEmailHelp: "新的预订申请会发到这个邮箱。",
@@ -252,6 +254,7 @@ export const zh: Messages = {
       generic: "服务资料没有保存成功，请再试一次。",
       profileConflict: "你的资料已在另一个窗口更新，请刷新页面后再试。",
       maxServices: "最多可以发布 {count} 项服务。",
+      uploadTooLarge: "上传内容过大，请换小一些的照片后再试。",
     },
   },
   dashboard: {

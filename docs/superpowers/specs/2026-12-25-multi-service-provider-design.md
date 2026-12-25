@@ -87,7 +87,7 @@ interface ServiceRecord {
 }
 ```
 
-Existing limits stay per service: title 2–80, description 10–600, price 1–10,000,000 cents, radius 1–100 km, photo ≤5 MB and JPEG/PNG/WebP with magic-byte validation. At least 1 and at most 10 services are allowed per provider.
+Existing limits stay per service: title 2–80, description 10–600, price 1–10,000,000 cents, radius 1–100 km, photo ≤5 MB and JPEG/PNG/WebP with magic-byte validation. At least 1 and at most 5 services are allowed per provider. The cap was lowered from 10 after review so the maximum valid set of five maximum-size photos fits the 28 MiB aggregate profile request budget without a separate upload protocol.
 
 ### Service IDs and concurrent profile edits (builder-check resolutions)
 
@@ -127,7 +127,7 @@ Save flow:
 
 This keeps the existing concurrent-review guarantee: a review committing while a profile save is in flight forces the transaction to reread the latest rating fields instead of overwriting them.
 
-The existing bounded multipart reader remains: provider profile request budget grows to 28 MiB so several images can be uploaded in one save; each image still has the 5 MiB limit and at most 10 services exist. (Cloud Run's request limit stays below 32 MiB.) No profile save may exceed that budget.
+The existing bounded multipart reader remains: provider profile request budget grows to 28 MiB so several images can be uploaded in one save; each image still has the 5 MiB limit and at most 5 services exist (5×5 MiB plus multipart overhead fits 28 MiB). (Cloud Run's request limit stays below 32 MiB.) No profile save may exceed that budget.
 
 ### Search
 
@@ -196,7 +196,7 @@ The live project currently has one test provider document and no bookings/review
 
 ## Testing plan
 
-- Unit: multi-service validation (1–10, unique IDs, custom category, per-service invalid availability), search flattening/filtering/rating sort, availability display intersection with provider-wide booked locks.
+- Unit: multi-service validation (1–5, unique IDs, custom category, per-service invalid availability), search flattening/filtering/rating sort, availability display intersection with provider-wide booked locks.
 - Integration (real emulators): create/manage multiple services with separate photos/availability/radius/rating; verify failed save cleans new photos and preserves old photos/ratings; availability uses selected service window but slot lock from another service marks `booked`; booking with serviceId snapshots the right service and rejects a second service at the same provider/date/period with `SLOT_TAKEN`; reviews update only selected service aggregate; search returns per-service matches and service-specific ratings; provider detail omission/privacy remains.
 - E2E: update onboarding flow to publish 2 services with different categories/prices/schedules/photos (shared address); verify both appear in provider page/search; select one for a booking; verify the other service's calendar shows that provider-wide slot as booked; complete confirmation/review for the selected service and verify only that service's rating changes.
 - Run existing suites after updates, typecheck/lint/build, and deploy through GitHub main auto-rollout; validate live `/`, search API, sign-in still Google-only.

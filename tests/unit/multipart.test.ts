@@ -56,4 +56,40 @@ describe("readFormDataBounded", () => {
     });
     expect(bodyAccessed).toBe(false);
   });
+
+  it("fits five services each with a maximum-size photo inside the 28 MiB profile budget", async () => {
+    const maxPhotoBytes = 5 * 1024 * 1024;
+    const form = new FormData();
+    form.set(
+      "profile",
+      JSON.stringify({
+        services: Array.from({ length: 5 }, (_, index) => ({
+          clientKey: `draft-${index}`,
+        })),
+      }),
+    );
+    for (let index = 0; index < 5; index += 1) {
+      form.append(
+        `photo:draft-${index}`,
+        new File(
+          [new Uint8Array(maxPhotoBytes)],
+          `photo-${index}.png`,
+          { type: "image/png" },
+        ),
+      );
+    }
+    const request = new Request("http://localhost/form", {
+      method: "POST",
+      body: form,
+    });
+    const parsed = await readFormDataBounded(
+      request,
+      28 * 1024 * 1024,
+      "photo",
+    );
+    for (let index = 0; index < 5; index += 1) {
+      const file = parsed.get(`photo:draft-${index}`) as File;
+      expect(file.size).toBe(maxPhotoBytes);
+    }
+  });
 });

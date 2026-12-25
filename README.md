@@ -13,7 +13,7 @@ LocalHands 是一个中英文双语的邻里服务预订平台：服务提供者
 ## 已实现的功能
 
 - Google 登录入口（Firebase Auth Web SDK）；Apple 登录 UI 暂时隐藏，代码保留 provider 支持；Firebase Auth 模拟器下额外显示本地邮箱/密码测试登录。
-- 提供者：一个账号发布 1–10 项服务。所有服务共用一个工作起点；每项服务独立设置类别/自定义类别、标题、描述、价格、作品照片、1–100 km 服务半径、工作日/周末可预约时间与评分。
+- 提供者：一个账号发布 1–5 项服务。所有服务共用一个工作起点；每项服务独立设置类别/自定义类别、标题、描述、价格、作品照片、1–100 km 服务半径、工作日/周末可预约时间与评分。
 - 预订者：按地址/邮编、距离与关键词搜索；每条结果是具体服务，同时满足“搜索半径”和该服务的半径，按直线距离升序，显示服务内容、价格、该服务的平均评分与评价数。
 - 可预约日历：月历按所选服务的可预约时间计算，当天至少提前 60 分钟；已被任意服务占用的提供者/日期/时段在所有服务的日历上都会变为不可选。
 - 原子预订锁：同一提供者在同一日期/时段只能成功一单（不论选择哪项服务）；同一预订者同一日期/时段只能持有一个预订（Firestore transaction + 两个确定性锁文档）。预订快照保留所选服务的标题、类别、价格与时间窗。
@@ -213,7 +213,7 @@ firebase emulators:exec --only auth,firestore,storage,functions --project demo-l
 |---|---|
 | `GET/PATCH /api/me` | 当前用户、首次 upsert、保存语言 |
 | `GET/PUT /api/provider/profile` | 自己的资料与多项服务 / multipart + `revision` 新建更新（`photo:<clientKey>` 作品图） |
-| `GET /api/providers/[id]` | 公开提供者 + 服务列表 + 评价；`?origin=` 计算距离，`?service=` 选择服务 |
+| `GET /api/providers/[id]` | 公开提供者 + 服务列表 + 评价；`?origin=` 计算距离。服务选择由公开页面读取 `?service=` 完成 |
 | `GET /api/providers/[id]/availability?serviceId=...&month=YYYY-MM` | 所选服务的可预约日历，跨服务共享已占用时段（公开字段） |
 | `GET /api/search?address=&radiusKm=&q=` | 地址解析、双半径过滤、距离排序 |
 | `GET/POST /api/bookings` | 我的预订/收到的预订、按 `serviceId` 创建预订（事务双锁） |

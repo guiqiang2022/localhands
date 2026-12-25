@@ -154,14 +154,12 @@ describe("provider onboarding API", () => {
 
   it("requires a service-specific work photo for every new provider service", async () => {
     const tester = await signUpTestUser();
-    const response = await putProfile(
-      tester,
-      { ...profile, services: [cleaningService] },
-      {},
-    );
+    const response = await putProfile(tester, profile, {
+      "draft-cleaning": tinyPngFile(),
+    });
     expect(response.status).toBe(400);
     expect(await response.json()).toEqual({
-      error: { code: "PHOTO_REQUIRED", field: "photo" },
+      error: { code: "PHOTO_REQUIRED", field: "services.1.photo" },
     });
     expect(await imagePathsFor(tester.uid)).toEqual([]);
   });
@@ -480,14 +478,13 @@ describe("provider onboarding API", () => {
     const fake = new File(["not really an image"], "fake.png", {
       type: "image/png",
     });
-    const invalidImage = await putProfile(
-      tester,
-      { ...profile, services: [cleaningService] },
-      { "draft-cleaning": fake },
-    );
+    const invalidImage = await putProfile(tester, profile, {
+      "draft-cleaning": tinyPngFile(),
+      "draft-garden": fake,
+    });
     expect(invalidImage.status).toBe(400);
     expect(await invalidImage.json()).toEqual({
-      error: { code: "INVALID_IMAGE", field: "photo" },
+      error: { code: "INVALID_IMAGE", field: "services.1.photo" },
     });
 
     const unknownAddress = await putProfile(

@@ -230,19 +230,28 @@ describe("booking creation", () => {
     ]);
     const date = nextWeekday();
 
-    const firstResponse = await postBooking(
-      first,
-      payload("provider-1", date, { serviceId: "svc-main" }),
-    );
-    expect(firstResponse.status).toBe(201);
-    const secondResponse = await postBooking(
-      second,
-      payload("provider-1", date, { serviceId: "svc-second" }),
-    );
-    expect(secondResponse.status).toBe(409);
-    expect(await secondResponse.json()).toEqual({
+    const responses = await Promise.all([
+      postBooking(
+        first,
+        payload("provider-1", date, { serviceId: "svc-main" }),
+      ),
+      postBooking(
+        second,
+        payload("provider-1", date, { serviceId: "svc-second" }),
+      ),
+    ]);
+    expect(responses.map((response) => response.status).sort()).toEqual([
+      201, 409,
+    ]);
+    const winnerIndex = responses.findIndex((response) => response.status === 201);
+    const winnerServiceId = winnerIndex === 0 ? "svc-main" : "svc-second";
+    const loser = responses.find((response) => response.status === 409)!;
+    expect(await loser.json()).toEqual({
       error: { code: "SLOT_TAKEN" },
     });
+    const bookingId = (
+      (await responses[winnerIndex].json()) as { bookingId: string }
+    ).bookingId;
 
     const lock = await getAdminDb()
       .collection("slotLocks")
@@ -250,9 +259,8 @@ describe("booking creation", () => {
       .get();
     expect(lock.exists).toBe(true);
     expect(lock.data()).toMatchObject({
-      serviceId: "svc-main",
-      bookingId: ((await firstResponse.json()) as { bookingId: string })
-        .bookingId,
+      serviceId: winnerServiceId,
+      bookingId,
     });
   });
 

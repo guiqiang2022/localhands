@@ -135,6 +135,7 @@ export const en = {
     serviceRadius: "Serves neighbours within {km} km",
     distanceFromSearch: "{distance} from the address you searched",
     workSampleAlt: "Work sample from {name}",
+    serviceCardPhotoAlt: "Work sample for {service}",
     aboutTitle: "About this service",
     chooseTitle: "Choose a day and time",
     chooseIntro:
@@ -233,6 +234,7 @@ export const en = {
     serviceCardLabel: "Service {number}",
     addService: "Add another service",
     removeService: "Remove this service",
+    removeServiceLabel: "Remove service {number}",
     displayName: "Name neighbours will see",
     contactEmail: "Contact email for booking requests",
     contactEmailHelp: "New booking requests are sent to this address.",
@@ -290,6 +292,8 @@ export const en = {
       profileConflict:
         "This profile changed in another window. Reload the page and try again.",
       maxServices: "You can publish up to {count} services.",
+      uploadTooLarge:
+        "The upload is too large. Please choose smaller photos and try again.",
     },
   },
   dashboard: {

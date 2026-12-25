@@ -14,7 +14,7 @@
 
 - One provider = one work starting point (`serviceLocation`, `locationPrecision`) and one provider-wide booking capacity.
 - All service parameters other than provider identity and work starting point are independent: category/customCategory, title, description, priceCents, currency (always CAD), workPhoto, serviceRadiusKm, availability, rating, createdAt/updatedAt.
-- 1–10 services per provider; at least one required.
+- 1–5 services per provider; at least one required (lowered from 10 so the maximum valid photo set fits the 28 MiB profile budget).
 - Server generates every persisted service ID with `randomUUID()`. Client sends `clientKey` for photo matching and optional `id` only for an existing service. Any supplied `id` not in the current provider's services returns `409 PROFILE_CONFLICT`; never recreate a retired ID.
 - Provider profile JSON includes `revision`; Existing revision must equal current revision, new profile sends `null`. Any mismatch returns `409 PROFILE_CONFLICT`; no partial writes/new orphan photos. `revision` increments by 1 per successful save.
 - Profile multipart file parts are named `photo:<clientKey>`; photo per service ≤5 MB, JPEG/PNG/WebP with magic-byte check. Profile request body budget: 28 MiB.
@@ -62,7 +62,7 @@
 **Interfaces:**
 - `PublicService` gains `providerId`, `serviceId`, `displayName`, and the existing public service fields/rating; `SearchCandidate = PublicService & { location: GeoPoint }`, `SearchResult = PublicService & { distanceKm: number }`.
 - `searchProviders(candidates, origin, options)` still returns distance/rating sorted results but operates per service candidate; third tie-break uses `providerId`, then `serviceId`.
-- `providerProfileSchema` accepts `{ revision: number|null, displayName, contactEmail, serviceAddress, services: ServiceInput[1..10] }`; `ServiceInput` contains `clientKey`, optional `id`, category/customCategory, serviceTitle, description, priceCents, serviceRadiusKm, availability.
+- `providerProfileSchema` accepts `{ revision: number|null, displayName, contactEmail, serviceAddress, services: ServiceInput[1..5] }`; `ServiceInput` contains `clientKey`, optional `id`, category/customCategory, serviceTitle, description, priceCents, serviceRadiusKm, availability.
 - `bookingCreateSchema` adds `serviceId` (trimmed 1–128). Export `MAX_PROVIDER_SERVICES = 10`.
 
 - [ ] Update `tests/unit/geo-search.test.ts` candidate builders to `providerId/serviceId` and add a case where two services of one provider each match separately and sort by own distance/rating; add a case where keyword matches only one service title.

@@ -157,7 +157,7 @@ describe("GET /api/search", () => {
   it("returns separate results for multiple matching services from one provider with their own fields and ratings", async () => {
     await seedProviderRecord("multi-search", {
       displayName: "Maya Multi",
-      serviceLocation: sharedLocation,
+      serviceLocation: { ...sharedLocation, lat: 43.6448 },
       services: [
         {
           id: "svc-clean",
@@ -174,7 +174,7 @@ describe("GET /api/search", () => {
           category: "gardening",
           serviceTitle: "Garden rescue",
           priceCents: 3500,
-          serviceRadiusKm: 5,
+          serviceRadiusKm: 1,
           ratingSum: 7,
           ratingCount: 2,
           ratingAvg: 3.5,
@@ -231,6 +231,19 @@ describe("GET /api/search", () => {
         }
       ).results.map((result) => `${result.providerId}:${result.serviceId}`),
     ).toEqual(["multi-search:svc-garden"]);
+
+    const radiusIsolated = await searchRoute(
+      new Request(searchUrl("M5B 2H1", "10")),
+    );
+    expect(
+      (
+        (await radiusIsolated.json()) as {
+          results: Array<{ providerId: string; serviceId: string }>;
+        }
+      ).results
+        .filter((result) => result.providerId === "multi-search")
+        .map((result) => result.serviceId),
+    ).toEqual(["svc-clean"]);
   });
 
   it("returns guest-friendly field errors for missing address, bad radius, and unknown address", async () => {

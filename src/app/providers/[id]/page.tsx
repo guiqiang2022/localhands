@@ -118,10 +118,25 @@ export default async function ProviderDetailPage({
                   className={`service-picker-card${active ? " is-selected" : ""}`}
                   aria-current={active ? "true" : undefined}
                 >
+                  <span className="service-picker-photo">
+                    <Image
+                      src={service.workPhotoUrl}
+                      alt={interpolate(t.providerDetail.serviceCardPhotoAlt, {
+                        service: service.serviceTitle,
+                      })}
+                      width={420}
+                      height={260}
+                      sizes="(max-width: 720px) 100vw, 220px"
+                      unoptimized
+                    />
+                  </span>
                   <span className="tag">{serviceCategory}</span>
                   <strong className="service-picker-title">
                     {service.serviceTitle}
                   </strong>
+                  <span className="service-picker-description">
+                    {service.description}
+                  </span>
                   <span className="service-picker-meta">
                     {formatMoney(
                       service.priceCents,

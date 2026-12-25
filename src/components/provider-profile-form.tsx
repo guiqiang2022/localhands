@@ -103,6 +103,17 @@ function isInvalidImage(file: File): boolean {
   );
 }
 
+function serviceFieldKey(
+  services: ServiceFormState[],
+  field: string | undefined,
+): string | undefined {
+  if (!field) return undefined;
+  const match = /^services\.(\d+)\.([^.]+)/.exec(field);
+  if (!match) return undefined;
+  const service = services[Number(match[1])];
+  return service ? `${service.clientKey}.${match[2]}` : undefined;
+}
+
 export function ProviderProfileForm({
   initial,
   user,
@@ -409,14 +420,21 @@ export function ProviderProfileForm({
             break;
           case "INVALID_IMAGE":
           case "IMAGE_TOO_LARGE":
-          case "PAYLOAD_TOO_LARGE":
             message = t.providerForm.errors.photo;
+            break;
+          case "PAYLOAD_TOO_LARGE":
+            message = t.providerForm.errors.uploadTooLarge;
             break;
           case "INVALID_INPUT":
             message = t.providerForm.errors.invalid;
             break;
           default:
             message = t.providerForm.errors.generic;
+        }
+        const key = serviceFieldKey(services, error.field);
+        if (key) {
+          setErrors({ [key]: message });
+          focusFirstInvalid();
         }
       }
       setFormError(message);
@@ -425,7 +443,7 @@ export function ProviderProfileForm({
     }
   }
 
-  const editing = Boolean(initial);
+  const editing = revision !== null;
 
   return (
     <div className="provider-form-stack">
@@ -477,9 +495,17 @@ export function ProviderProfileForm({
                   setSharedField("displayName", event.target.value)
                 }
                 aria-invalid={Boolean(errors.displayName) || undefined}
+                aria-errormessage={
+                  errors.displayName ? "provider-display-name-error" : undefined
+                }
               />
               {errors.displayName && (
-                <span className="field-error">{errors.displayName}</span>
+                <span
+                  className="field-error"
+                  id="provider-display-name-error"
+                >
+                  {errors.displayName}
+                </span>
               )}
             </div>
             <div className="field">
@@ -506,12 +532,22 @@ export function ProviderProfileForm({
                 }}
                 aria-describedby="provider-contact-email-help"
                 aria-invalid={Boolean(errors.contactEmail) || undefined}
+                aria-errormessage={
+                  errors.contactEmail
+                    ? "provider-contact-email-error"
+                    : undefined
+                }
               />
               <span className="help" id="provider-contact-email-help">
                 {t.providerForm.contactEmailHelp}
               </span>
               {errors.contactEmail && (
-                <span className="field-error">{errors.contactEmail}</span>
+                <span
+                  className="field-error"
+                  id="provider-contact-email-error"
+                >
+                  {errors.contactEmail}
+                </span>
               )}
             </div>
           </div>
@@ -539,12 +575,19 @@ export function ProviderProfileForm({
               }
               aria-describedby="provider-address-help"
               aria-invalid={Boolean(errors.serviceAddress) || undefined}
+              aria-errormessage={
+                errors.serviceAddress
+                  ? "provider-address-error"
+                  : undefined
+              }
             />
             <span className="help" id="provider-address-help">
               {t.providerForm.addressHelp}
             </span>
             {errors.serviceAddress && (
-              <span className="field-error">{errors.serviceAddress}</span>
+              <span className="field-error" id="provider-address-error">
+                {errors.serviceAddress}
+              </span>
             )}
           </div>
         </fieldset>
@@ -560,6 +603,7 @@ export function ProviderProfileForm({
               const prefix = `service-${index}`;
               const photoSrc = service.previewUrl ?? service.currentPhotoUrl;
               const error = (field: string) => errors[`${key}.${field}`];
+              const errorId = (field: string) => `${prefix}-${field}-error`;
               return (
                 <fieldset className="service-editor" key={key}>
                   <legend>
@@ -587,6 +631,9 @@ export function ProviderProfileForm({
                           )
                         }
                         aria-invalid={Boolean(error("category")) || undefined}
+                        aria-errormessage={
+                          error("category") ? errorId("category") : undefined
+                        }
                       >
                         {CATEGORY_IDS.map((category) => (
                           <option key={category} value={category}>
@@ -595,7 +642,12 @@ export function ProviderProfileForm({
                         ))}
                       </select>
                       {error("category") && (
-                        <span className="field-error">{error("category")}</span>
+                        <span
+                          className="field-error"
+                          id={errorId("category")}
+                        >
+                          {error("category")}
+                        </span>
                       )}
                     </div>
                     {service.category === "other" ? (
@@ -625,9 +677,17 @@ export function ProviderProfileForm({
                           aria-invalid={
                             Boolean(error("customCategory")) || undefined
                           }
+                          aria-errormessage={
+                            error("customCategory")
+                              ? errorId("customCategory")
+                              : undefined
+                          }
                         />
                         {error("customCategory") && (
-                          <span className="field-error">
+                          <span
+                            className="field-error"
+                            id={errorId("customCategory")}
+                          >
                             {error("customCategory")}
                           </span>
                         )}
@@ -660,9 +720,19 @@ export function ProviderProfileForm({
                           )
                         }
                         aria-invalid={Boolean(error("serviceTitle")) || undefined}
+                        aria-errormessage={
+                          error("serviceTitle")
+                            ? errorId("serviceTitle")
+                            : undefined
+                        }
                       />
                       {error("serviceTitle") && (
-                        <span className="field-error">{error("serviceTitle")}</span>
+                        <span
+                          className="field-error"
+                          id={errorId("serviceTitle")}
+                        >
+                          {error("serviceTitle")}
+                        </span>
                       )}
                     </div>
                     <div className="field form-span-two">
@@ -689,12 +759,22 @@ export function ProviderProfileForm({
                         }
                         aria-describedby={`${prefix}-description-help`}
                         aria-invalid={Boolean(error("description")) || undefined}
+                        aria-errormessage={
+                          error("description")
+                            ? errorId("description")
+                            : undefined
+                        }
                       />
                       <span className="help" id={`${prefix}-description-help`}>
                         {t.providerForm.descriptionHelp}
                       </span>
                       {error("description") && (
-                        <span className="field-error">{error("description")}</span>
+                        <span
+                          className="field-error"
+                          id={errorId("description")}
+                        >
+                          {error("description")}
+                        </span>
                       )}
                     </div>
                     <div className="field">
@@ -715,12 +795,22 @@ export function ProviderProfileForm({
                         }
                         aria-describedby={`${prefix}-price-help`}
                         aria-invalid={Boolean(error("priceCents")) || undefined}
+                        aria-errormessage={
+                          error("priceCents")
+                            ? errorId("priceCents")
+                            : undefined
+                        }
                       />
                       <span className="help" id={`${prefix}-price-help`}>
                         {t.providerForm.priceHelp}
                       </span>
                       {error("priceCents") && (
-                        <span className="field-error">{error("priceCents")}</span>
+                        <span
+                          className="field-error"
+                          id={errorId("priceCents")}
+                        >
+                          {error("priceCents")}
+                        </span>
                       )}
                     </div>
                     <div className="field">
@@ -749,12 +839,20 @@ export function ProviderProfileForm({
                         aria-invalid={
                           Boolean(error("serviceRadiusKm")) || undefined
                         }
+                        aria-errormessage={
+                          error("serviceRadiusKm")
+                            ? errorId("serviceRadiusKm")
+                            : undefined
+                        }
                       />
                       <span className="help" id={`${prefix}-radius-help`}>
                         {t.providerForm.serviceRadiusHelp}
                       </span>
                       {error("serviceRadiusKm") && (
-                        <span className="field-error">
+                        <span
+                          className="field-error"
+                          id={errorId("serviceRadiusKm")}
+                        >
                           {error("serviceRadiusKm")}
                         </span>
                       )}
@@ -805,13 +903,21 @@ export function ProviderProfileForm({
                             aria-invalid={
                               Boolean(error("photo")) || undefined
                             }
+                            aria-errormessage={
+                              error("photo") ? errorId("photo") : undefined
+                            }
                           />
                         </label>
                         <span className="help">
                           {service.photoFile?.name ?? t.providerForm.photoHelp}
                         </span>
                         {error("photo") && (
-                          <span className="field-error">{error("photo")}</span>
+                          <span
+                            className="field-error"
+                            id={errorId("photo")}
+                          >
+                            {error("photo")}
+                          </span>
                         )}
                       </div>
                     </div>
@@ -877,6 +983,11 @@ export function ProviderProfileForm({
                                       Boolean(error("availability")) ||
                                       undefined
                                     }
+                                    aria-errormessage={
+                                      error("availability")
+                                        ? errorId("availability")
+                                        : undefined
+                                    }
                                   />
                                 </div>
                                 <div className="field">
@@ -902,6 +1013,11 @@ export function ProviderProfileForm({
                                       Boolean(error("availability")) ||
                                       undefined
                                     }
+                                    aria-errormessage={
+                                      error("availability")
+                                        ? errorId("availability")
+                                        : undefined
+                                    }
                                   />
                                 </div>
                               </div>
@@ -911,7 +1027,10 @@ export function ProviderProfileForm({
                       )}
                     </div>
                     {error("availability") && (
-                      <span className="field-error">
+                      <span
+                        className="field-error"
+                        id={errorId("availability")}
+                      >
                         {error("availability")}
                       </span>
                     )}
@@ -923,6 +1042,9 @@ export function ProviderProfileForm({
                       className="btn btn-secondary service-remove"
                       onClick={() => removeService(key)}
                       disabled={services.length === 1}
+                      aria-label={interpolate(t.providerForm.removeServiceLabel, {
+                        number: index + 1,
+                      })}
                     >
                       {t.providerForm.removeService}
                     </button>

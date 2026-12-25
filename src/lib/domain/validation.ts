@@ -29,7 +29,7 @@ const availabilitySchema = z
 
 const emailSchema = z.string().trim().max(254).pipe(z.email());
 
-export const MAX_PROVIDER_SERVICES = 10;
+export const MAX_PROVIDER_SERVICES = 5;
 
 const serviceProfileSchema = z
   .object({

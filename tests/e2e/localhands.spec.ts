@@ -221,6 +221,13 @@ test("complete neighbourhood booking, confirmation, notification and review jour
     "Home cleaning",
     "Garden rescue",
   ]);
+  await expect(bookerPage.locator(".service-picker-card img")).toHaveCount(2);
+  await expect(bookerPage.locator(".service-picker-card").nth(0)).toContainText(
+    "A careful clean for busy neighbours in the neighbourhood.",
+  );
+  await expect(bookerPage.locator(".service-picker-card").nth(1)).toContainText(
+    "Help for the overgrown corner and tired beds.",
+  );
   await expect(
     bookerPage.getByText("Serves neighbours within 15 km"),
   ).toBeVisible();

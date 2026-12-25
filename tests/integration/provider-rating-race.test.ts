@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { PUT as putOwnProfile } from "@/app/api/provider/profile/route";
-import { getAdminDb } from "@/lib/server/firebase-admin";
+import { getAdminDb, getAdminStorage } from "@/lib/server/firebase-admin";
 import type { OwnProviderProfile } from "@/lib/server/providers";
 import { createReview } from "@/lib/server/reviews";
 import { tinyPngFile } from "../fixtures/tiny-png";
@@ -133,5 +133,80 @@ describe("provider profile and review concurrency", () => {
       ratingCount: 1,
       ratingAvg: 5,
     });
+  });
+
+  it("deletes a newly uploaded photo when another editor bumps the revision during geocoding", async () => {
+    const provider = await signUpTestUser("Maya Provider");
+    const initialForm = new FormData();
+    initialForm.set("profile", JSON.stringify(profile));
+    initialForm.set("photo:draft-main", tinyPngFile("work.png"));
+    const createdResponse = await putOwnProfile(
+      new Request("http://localhost:3000/api/provider/profile", {
+        method: "PUT",
+        headers: { authorization: provider.headers.authorization },
+        body: initialForm,
+      }),
+    );
+    expect(createdResponse.status).toBe(200);
+    const created = (
+      (await createdResponse.json()) as { profile: OwnProviderProfile }
+    ).profile;
+    const createdService = created.services[0];
+    const providerRef = getAdminDb().collection("providers").doc(provider.uid);
+    const bucket = getAdminStorage().bucket();
+    const [filesBefore] = await bucket.getFiles({
+      prefix: `providers/${provider.uid}/`,
+    });
+
+    const pendingForm = new FormData();
+    pendingForm.set(
+      "profile",
+      JSON.stringify({
+        revision: created.revision,
+        displayName: created.displayName,
+        contactEmail: created.contactEmail,
+        serviceAddress: created.serviceLocation.input,
+        services: [
+          {
+            clientKey: createdService.id,
+            id: createdService.id,
+            category: createdService.category,
+            serviceTitle: "A rename that must lose the race",
+            description: createdService.description,
+            priceCents: createdService.priceCents,
+            serviceRadiusKm: createdService.serviceRadiusKm,
+            availability: createdService.availability,
+          },
+        ],
+      }),
+    );
+    pendingForm.set(
+      `photo:${createdService.id}`,
+      tinyPngFile("pending-replacement.png"),
+    );
+    const pendingSave = putOwnProfile(
+      new Request("http://localhost:3000/api/provider/profile", {
+        method: "PUT",
+        headers: { authorization: provider.headers.authorization },
+        body: pendingForm,
+      }),
+    );
+    await new Promise((resolve) => setTimeout(resolve, 250));
+    await providerRef.update({ revision: created.revision + 1 });
+
+    const saved = await pendingSave;
+    expect(saved.status).toBe(409);
+    expect(await saved.json()).toEqual({
+      error: { code: "PROFILE_CONFLICT" },
+    });
+    const [filesAfter] = await bucket.getFiles({
+      prefix: `providers/${provider.uid}/`,
+    });
+    expect(filesAfter.map((file) => file.name).sort()).toEqual(
+      filesBefore.map((file) => file.name).sort(),
+    );
+    const raw = await providerRef.get();
+    expect(raw.data()?.services[0].serviceTitle).toBe("Home cleaning");
+    expect(raw.data()?.revision).toBe(created.revision + 1);
   });
 });

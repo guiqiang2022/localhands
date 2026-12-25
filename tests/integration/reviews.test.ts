@@ -269,6 +269,56 @@ describe("review submission", () => {
     expect(serviceByBooking[gardenBooking]).toBe("svc-garden");
   });
 
+  it("still accepts a review for a removed service without changing the remaining service", async () => {
+    const provider = await signUpTestUser("Maya Provider");
+    await seedProviderRecord(provider.uid, {
+      services: [
+        { id: "svc-main" },
+        { id: "svc-keep", serviceTitle: "Garden rescue" },
+      ],
+    });
+    const booker = await seedBooker("Removed Service Reviewer");
+    const bookingId = await seedBookingRecord({
+      providerId: provider.uid,
+      serviceId: "svc-main",
+      bookerId: booker.uid,
+      date: isoYesterday(),
+      status: "confirmed",
+      withLocks: false,
+    });
+    const providerRef = getAdminDb().collection("providers").doc(provider.uid);
+    const raw = (await providerRef.get()).data() as {
+      services: Array<{ id: string }>;
+    };
+    await providerRef.update({
+      services: raw.services.filter((service) => service.id !== "svc-main"),
+    });
+
+    const response = await submitReview(booker, bookingId, {
+      rating: 4,
+      comment: "Still a fair job.",
+    });
+    expect(response.status).toBe(201);
+    const saved = await getAdminDb()
+      .collection("reviews")
+      .doc(bookingId)
+      .get();
+    expect(saved.data()).toMatchObject({
+      serviceId: "svc-main",
+      rating: 4,
+      comment: "Still a fair job.",
+    });
+    expect(await providerRatings(provider.uid, "svc-keep")).toEqual({
+      ratingSum: 0,
+      ratingCount: 0,
+      ratingAvg: 0,
+    });
+    const detail = await getProviderDetail(provider.uid);
+    expect(detail.provider.services.map((service) => service.serviceId)).toEqual(
+      ["svc-keep"],
+    );
+  });
+
   it("rejects pending, future, wrong-user, and provider self-review attempts", async () => {
     const provider = await signUpTestUser("Maya Provider");
     await seedProviderRecord(provider.uid);

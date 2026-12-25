@@ -127,6 +127,11 @@ export const en = {
   },
   providerDetail: {
     backToSearch: "Back to search",
+    serviceListTitle: "Choose a service",
+    serviceListHint:
+      "Each service has its own price, availability, and reviews. All services share one work base and one booking capacity.",
+    serviceListLabel: "Services offered by {name}",
+    selectedService: "Selected",
     serviceRadius: "Serves neighbours within {km} km",
     distanceFromSearch: "{distance} from the address you searched",
     workSampleAlt: "Work sample from {name}",
@@ -136,7 +141,7 @@ export const en = {
       "Available dates show morning and afternoon options. Your slot is held the moment you submit your request.",
     calendarLoadError: "We couldn't load the calendar. Please try again.",
     reviewsTitle: "What neighbours say",
-    reviewsEmpty: "No reviews yet. This provider is just getting started.",
+    reviewsEmpty: "No reviews for this service yet.",
     reviewPhotoAlt: "Photo from {name}'s review",
     offlineNote:
       "LocalHands doesn't handle payment. You settle the service fee with {name} offline.",
@@ -211,17 +216,23 @@ export const en = {
     pageTitle: "Offer your skills",
     pageEditTitle: "Edit your service profile",
     pageIntro:
-      "Tell neighbours what you do, where you'll go, and when you're available. You can edit this any time.",
+      "Tell neighbours what you offer, where you'll start from, and when you're available. You can edit this any time.",
     editIntro:
-      "Update your service, service area, availability, or work photo.",
+      "Update your profile, shared work base, services, prices, photos, or availability.",
     signInTitle: "Sign in to offer your skills",
     signInBody:
       "Use your Google account. You'll come right back to this form.",
     signInCta: "Sign in to continue",
     loading: "Loading your service profile…",
     loadError: "We couldn't load your service profile. Please try again.",
-    sectionService: "Your service",
-    sectionServiceHint: "Choose a common service type, or describe your own.",
+    sectionProfile: "Your neighbour profile",
+    sectionProfileHint: "This name and contact email are shared by every service.",
+    sectionService: "Services you offer",
+    sectionServiceHint:
+      "Add one or more services. Each has its own price, radius, photo, and availability.",
+    serviceCardLabel: "Service {number}",
+    addService: "Add another service",
+    removeService: "Remove this service",
     displayName: "Name neighbours will see",
     contactEmail: "Contact email for booking requests",
     contactEmailHelp: "New booking requests are sent to this address.",
@@ -242,7 +253,9 @@ export const en = {
     photoChange: "Replace photo",
     photoPreviewAlt: "Your work photo preview",
     photoRequired: "Add one work photo to publish your service.",
-    sectionArea: "Where you work",
+    sectionArea: "Shared work base",
+    sectionAreaHint:
+      "Every service starts from this one work base. Each service sets its own travel radius below.",
     address: "Your home base: postal code or address",
     addressHelp:
       "We use this only to measure distance. Your exact address is never shown publicly.",
@@ -251,17 +264,17 @@ export const en = {
       "1–100 km. Bookers within this distance can find you.",
     sectionHours: "When you're available",
     hoursHint:
-      "Bookers choose a morning (08:00–12:00) or afternoon (13:00–18:00) arrival time. If your day starts in the afternoon, only afternoon will be offered.",
+      "Set availability for this service. A booked period is shared across all your services: you can serve only one customer at the same time.",
     weekday: "Weekdays (Monday–Friday)",
     weekend: "Weekends (Saturday–Sunday)",
     available: "Available on these days",
     start: "Start time",
     end: "End time",
-    save: "Publish your service",
+    save: "Publish your services",
     saveEdit: "Save changes",
     saving: "Saving…",
-    savedTitle: "Your service profile is saved.",
-    savedBody: "Neighbours can now find you within your radius.",
+    savedTitle: "Your services are saved.",
+    savedBody: "Neighbours can now find your services within their distance.",
     viewListing: "View my listing",
     goToBookings: "Go to bookings",
     errors: {
@@ -274,6 +287,9 @@ export const en = {
       addressNotFound:
         "We couldn't find that address. Try a full street address or a nearby postal code.",
       generic: "We couldn't save your profile. Please try again.",
+      profileConflict:
+        "This profile changed in another window. Reload the page and try again.",
+      maxServices: "You can publish up to {count} services.",
     },
   },
   dashboard: {

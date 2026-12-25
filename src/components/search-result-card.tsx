@@ -26,7 +26,7 @@ export function SearchResultCard({
     result.category === "other" && result.customCategory?.trim()
       ? result.customCategory
       : categoryLabel(locale, result.category);
-  const href = `/providers/${result.uid}?origin=${encodeURIComponent(searchAddress)}`;
+  const href = `/providers/${result.providerId}?service=${encodeURIComponent(result.serviceId)}&origin=${encodeURIComponent(searchAddress)}`;
 
   return (
     <article className="result-card">

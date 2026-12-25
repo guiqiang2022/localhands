@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { BookingRequestForm } from "@/components/booking-request-form";
 import { useI18n } from "@/components/i18n-provider";
 import { apiRequest } from "@/lib/client/api";
-import type { PublicProvider } from "@/lib/domain/search";
+import type { PublicService } from "@/lib/domain/search";
 import type { Period } from "@/lib/domain/types";
 
 function isValidDate(value: string): boolean {
@@ -17,13 +17,19 @@ function isValidDate(value: string): boolean {
   );
 }
 
+type ProviderDetailResponse = {
+  provider: { uid: string; displayName: string; services: PublicService[] };
+};
+
 export function BookingPageClient({
   providerId,
+  serviceId,
   date,
   period: rawPeriod,
   origin,
 }: {
   providerId: string;
+  serviceId: string;
   date: string;
   period: string;
   origin: string;
@@ -33,21 +39,26 @@ export function BookingPageClient({
     rawPeriod === "morning" || rawPeriod === "afternoon"
       ? (rawPeriod as Period)
       : null;
-  const valid = Boolean(period) && isValidDate(date);
-  const [provider, setProvider] = useState<PublicProvider | null>(null);
+  const valid = Boolean(period) && isValidDate(date) && Boolean(serviceId);
+  const [service, setService] = useState<PublicService | null>(null);
   const [loading, setLoading] = useState(valid);
   const [error, setError] = useState(false);
+  const [serviceMissing, setServiceMissing] = useState(false);
 
   useEffect(() => {
     if (!valid) return;
     let active = true;
     const query = origin ? `?origin=${encodeURIComponent(origin)}` : "";
-    apiRequest<{ provider: PublicProvider }>(
+    apiRequest<ProviderDetailResponse>(
       `/api/providers/${encodeURIComponent(providerId)}${query}`,
     )
       .then((result) => {
         if (!active) return;
-        setProvider(result.provider);
+        const selected = result.provider.services.find(
+          (item) => item.serviceId === serviceId,
+        );
+        if (selected) setService(selected);
+        else setServiceMissing(true);
         setLoading(false);
       })
       .catch(() => {
@@ -58,10 +69,18 @@ export function BookingPageClient({
     return () => {
       active = false;
     };
-  }, [providerId, origin, valid]);
+  }, [providerId, serviceId, origin, valid]);
 
-  const providerHref = `/providers/${encodeURIComponent(providerId)}`;
-  const returnTo = `/providers/${encodeURIComponent(providerId)}/book?date=${encodeURIComponent(date)}&period=${encodeURIComponent(rawPeriod)}${origin ? `&origin=${encodeURIComponent(origin)}` : ""}`;
+  const providerQuery = new URLSearchParams({ service: serviceId });
+  if (origin) providerQuery.set("origin", origin);
+  const providerHref = `/providers/${encodeURIComponent(providerId)}?${providerQuery.toString()}`;
+  const returnParams = new URLSearchParams({
+    serviceId,
+    date,
+    period: rawPeriod,
+  });
+  if (origin) returnParams.set("origin", origin);
+  const returnTo = `/providers/${encodeURIComponent(providerId)}/book?${returnParams.toString()}`;
 
   return (
     <div className="booking-page shell">
@@ -69,7 +88,7 @@ export function BookingPageClient({
         ← {t.booking.backToProvider}
       </Link>
 
-      {!valid && (
+      {(!valid || serviceMissing) && (
         <section className="panel error-panel" role="alert">
           <h1>{t.booking.invalidSlotTitle}</h1>
           <p>{t.booking.invalidSlotBody}</p>
@@ -94,14 +113,14 @@ export function BookingPageClient({
         </section>
       )}
 
-      {valid && !loading && !error && provider && period && (
+      {valid && !loading && !error && service && period && (
         <>
           <header className="page-heading booking-heading">
             <p className="kicker">{t.calendar.selectedLabel}</p>
             <h1>{t.booking.pageTitle}</h1>
           </header>
           <BookingRequestForm
-            provider={provider}
+            service={service}
             date={date}
             period={period}
             origin={origin}

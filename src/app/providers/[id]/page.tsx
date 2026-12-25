@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { BookingCalendar } from "@/components/booking-calendar";
 import { StarRating } from "@/components/star-rating";
 import { categoryLabel } from "@/lib/domain/categories";
+import type { PublicService } from "@/lib/domain/search";
 import {
   formatDistanceKm,
   formatMoney,
@@ -28,6 +29,7 @@ export default async function ProviderDetailPage({
   const { id } = await params;
   const query = await searchParams;
   const origin = (one(query.origin) ?? "").trim();
+  const requestedService = (one(query.service) ?? "").trim();
   const locale = await getServerLocale();
   const t = getMessages(locale);
 
@@ -56,13 +58,27 @@ export default async function ProviderDetailPage({
   }
 
   const { provider, reviews } = detail;
+  const selected =
+    provider.services.find(
+      (service) => service.serviceId === requestedService,
+    ) ?? provider.services[0];
+  if (!selected) notFound();
+  const serviceReviews = reviews.filter(
+    (review) => review.serviceId === selected.serviceId,
+  );
   const category =
-    provider.category === "other" && provider.customCategory?.trim()
-      ? provider.customCategory
-      : categoryLabel(locale, provider.category);
+    selected.category === "other" && selected.customCategory?.trim()
+      ? selected.customCategory
+      : categoryLabel(locale, selected.category);
   const backHref = origin
     ? `/search?address=${encodeURIComponent(origin)}`
     : "/search";
+
+  function selectHref(service: PublicService): string {
+    const params = new URLSearchParams({ service: service.serviceId });
+    if (origin) params.set("origin", origin);
+    return `/providers/${provider.uid}?${params.toString()}#availability`;
+  }
 
   return (
     <div className="provider-page shell">
@@ -70,10 +86,72 @@ export default async function ProviderDetailPage({
         ← {t.providerDetail.backToSearch}
       </Link>
 
+      <section
+        className="provider-services"
+        aria-labelledby="provider-services-title"
+      >
+        <div className="section-heading">
+          <p className="kicker">{t.providerDetail.serviceListTitle}</p>
+          <h2 id="provider-services-title">
+            {interpolate(t.providerDetail.serviceListLabel, {
+              name: provider.displayName,
+            })}
+          </h2>
+          <p>{t.providerDetail.serviceListHint}</p>
+        </div>
+        <ul
+          className="service-picker-list"
+          aria-label={interpolate(t.providerDetail.serviceListLabel, {
+            name: provider.displayName,
+          })}
+        >
+          {provider.services.map((service) => {
+            const active = service.serviceId === selected.serviceId;
+            const serviceCategory =
+              service.category === "other" && service.customCategory?.trim()
+                ? service.customCategory
+                : categoryLabel(locale, service.category);
+            return (
+              <li key={service.serviceId}>
+                <Link
+                  href={selectHref(service)}
+                  className={`service-picker-card${active ? " is-selected" : ""}`}
+                  aria-current={active ? "true" : undefined}
+                >
+                  <span className="tag">{serviceCategory}</span>
+                  <strong className="service-picker-title">
+                    {service.serviceTitle}
+                  </strong>
+                  <span className="service-picker-meta">
+                    {formatMoney(
+                      service.priceCents,
+                      service.currency,
+                      locale,
+                    )}{" "}
+                    · {service.serviceRadiusKm} km
+                  </span>
+                  <StarRating
+                    rating={service.ratingAvg}
+                    count={service.ratingCount}
+                    locale={locale}
+                    t={t}
+                  />
+                  {active && (
+                    <span className="service-picker-selected">
+                      {t.providerDetail.selectedService}
+                    </span>
+                  )}
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+
       <section className="provider-hero" aria-labelledby="provider-title">
         <div className="provider-photo">
           <Image
-            src={provider.workPhotoUrl}
+            src={selected.workPhotoUrl}
             alt={interpolate(t.providerDetail.workSampleAlt, {
               name: provider.displayName,
             })}
@@ -86,15 +164,15 @@ export default async function ProviderDetailPage({
         </div>
         <div className="provider-summary">
           <span className="tag">{category}</span>
-          <h1 id="provider-title">{provider.serviceTitle}</h1>
+          <h1 id="provider-title">{selected.serviceTitle}</h1>
           <p className="provider-byline">{provider.displayName}</p>
           <div className="provider-facts">
             <span className="provider-price">
-              {formatMoney(provider.priceCents, provider.currency, locale)}
+              {formatMoney(selected.priceCents, selected.currency, locale)}
             </span>
             <StarRating
-              rating={provider.ratingAvg}
-              count={provider.ratingCount}
+              rating={selected.ratingAvg}
+              count={selected.ratingCount}
               locale={locale}
               t={t}
             />
@@ -106,10 +184,10 @@ export default async function ProviderDetailPage({
               </span>
             )}
           </div>
-          <p className="provider-description">{provider.description}</p>
+          <p className="provider-description">{selected.description}</p>
           <p className="provider-radius">
             {interpolate(t.providerDetail.serviceRadius, {
-              km: provider.serviceRadiusKm,
+              km: selected.serviceRadiusKm,
             })}
           </p>
           <p className="provider-offline-note">
@@ -121,6 +199,7 @@ export default async function ProviderDetailPage({
       </section>
 
       <section
+        id="availability"
         className="booking-section"
         aria-labelledby="choose-date-title"
       >
@@ -129,20 +208,23 @@ export default async function ProviderDetailPage({
           <p>{t.providerDetail.chooseIntro}</p>
         </div>
         <BookingCalendar
+          key={selected.serviceId}
           providerId={provider.uid}
+          serviceId={selected.serviceId}
           origin={origin || undefined}
         />
       </section>
 
       <section className="reviews-section" aria-labelledby="reviews-title">
         <div className="section-heading">
+          <p className="kicker">{selected.serviceTitle}</p>
           <h2 id="reviews-title">{t.providerDetail.reviewsTitle}</h2>
         </div>
-        {reviews.length === 0 ? (
+        {serviceReviews.length === 0 ? (
           <p className="reviews-empty">{t.providerDetail.reviewsEmpty}</p>
         ) : (
           <ul className="review-list">
-            {reviews.map((review, index) => (
+            {serviceReviews.map((review, index) => (
               <li
                 className="review-card"
                 key={review.createdAt ?? `${review.reviewerName}-${index}`}

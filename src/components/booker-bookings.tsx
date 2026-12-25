@@ -93,7 +93,7 @@ export function BookerBookings({
                   onChanged={onChanged}
                 />
                 <Link
-                  href={`/providers/${booking.providerId}`}
+                  href={`/providers/${booking.providerId}?service=${encodeURIComponent(booking.serviceId)}`}
                   className="result-detail-link booking-service-link"
                 >
                   {t.dashboard.viewService}

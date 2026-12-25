@@ -16,6 +16,7 @@ export default async function BookingPage({
   return (
     <BookingPageClient
       providerId={id}
+      serviceId={(one(query.serviceId) ?? "").trim()}
       date={one(query.date) ?? ""}
       period={one(query.period) ?? ""}
       origin={(one(query.origin) ?? "").trim()}

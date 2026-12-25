@@ -3,7 +3,7 @@
 import type { User } from "firebase/auth";
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ApiClientError, apiRequest } from "@/lib/client/api";
 import {
   CATEGORY_IDS,
@@ -16,12 +16,35 @@ import {
 } from "@/lib/domain/availability";
 import type { Availability, TimeWindow } from "@/lib/domain/types";
 import {
+  MAX_PROVIDER_SERVICES,
   moneyToCents,
   providerProfileSchema,
 } from "@/lib/domain/validation";
-import type { OwnProviderProfile } from "@/lib/server/providers";
+import { interpolate } from "@/lib/i18n/format";
+import type {
+  OwnProviderProfile,
+  OwnProviderService,
+} from "@/lib/server/providers";
 import { useAuth } from "./auth-provider";
 import { useI18n } from "./i18n-provider";
+
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+const ALLOWED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
+
+type ServiceFormState = {
+  clientKey: string;
+  id?: string;
+  category: CategoryId;
+  customCategory: string;
+  serviceTitle: string;
+  description: string;
+  priceCents: string;
+  serviceRadiusKm: string;
+  availability: Availability;
+  currentPhotoUrl: string | null;
+  photoFile: File | null;
+  previewUrl: string | null;
+};
 
 function centsToInput(cents: number | undefined): string {
   if (cents === undefined) return "";
@@ -30,14 +53,54 @@ function centsToInput(cents: number | undefined): string {
     : (cents / 100).toFixed(2);
 }
 
-function availabilityFor(
-  initial: OwnProviderProfile | null,
-): Availability {
-  if (!initial) return DEFAULT_AVAILABILITY;
+function freshAvailability(): Availability {
   return {
-    weekday: { ...initial.availability.weekday },
-    weekend: { ...initial.availability.weekend },
+    weekday: { ...DEFAULT_AVAILABILITY.weekday },
+    weekend: { ...DEFAULT_AVAILABILITY.weekend },
   };
+}
+
+function blankService(clientKey: string): ServiceFormState {
+  return {
+    clientKey,
+    category: "cleaning",
+    customCategory: "",
+    serviceTitle: "",
+    description: "",
+    priceCents: "",
+    serviceRadiusKm: "10",
+    availability: freshAvailability(),
+    currentPhotoUrl: null,
+    photoFile: null,
+    previewUrl: null,
+  };
+}
+
+function serviceFromInitial(service: OwnProviderService): ServiceFormState {
+  return {
+    clientKey: service.id,
+    id: service.id,
+    category: service.category,
+    customCategory: service.customCategory ?? "",
+    serviceTitle: service.serviceTitle,
+    description: service.description,
+    priceCents: centsToInput(service.priceCents),
+    serviceRadiusKm: String(service.serviceRadiusKm),
+    availability: {
+      weekday: { ...service.availability.weekday },
+      weekend: { ...service.availability.weekend },
+    },
+    currentPhotoUrl: service.workPhotoUrl,
+    photoFile: null,
+    previewUrl: null,
+  };
+}
+
+function isInvalidImage(file: File): boolean {
+  return (
+    file.size > MAX_IMAGE_BYTES ||
+    (file.type !== "" && !ALLOWED_IMAGE_TYPES.includes(file.type))
+  );
 }
 
 export function ProviderProfileForm({
@@ -52,32 +115,39 @@ export function ProviderProfileForm({
   const [fields, setFields] = useState({
     displayName: initial?.displayName ?? user.displayName ?? "",
     contactEmail: initial?.contactEmail ?? user.email ?? "",
-    category: initial?.category ?? ("cleaning" as CategoryId),
-    customCategory: initial?.customCategory ?? "",
-    serviceTitle: initial?.serviceTitle ?? "",
-    description: initial?.description ?? "",
-    priceCents: centsToInput(initial?.priceCents),
     serviceAddress: initial?.serviceLocation.input ?? "",
-    serviceRadiusKm: String(initial?.serviceRadiusKm ?? 10),
   });
-  const [availability, setAvailability] = useState<Availability>(
-    availabilityFor(initial),
+  const [services, setServices] = useState<ServiceFormState[]>(() =>
+    initial
+      ? initial.services.map(serviceFromInitial)
+      : [blankService("draft-new-1")],
   );
-  const [photoFile, setPhotoFile] = useState<File | null>(null);
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
-  const [currentPhotoUrl, setCurrentPhotoUrl] = useState<string | null>(
-    initial?.workPhotoUrl ?? null,
+  const [revision, setRevision] = useState<number | null>(
+    initial?.revision ?? null,
   );
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [saved, setSaved] = useState(false);
+  const previewUrls = useRef(new Set<string>());
 
   useEffect(() => {
+    const urls = previewUrls.current;
     return () => {
-      if (previewUrl) URL.revokeObjectURL(previewUrl);
+      for (const url of urls) URL.revokeObjectURL(url);
+      urls.clear();
     };
-  }, [previewUrl]);
+  }, []);
+
+  function revokePreview(url: string | null): void {
+    if (url && previewUrls.current.delete(url)) URL.revokeObjectURL(url);
+  }
+
+  function rememberPreview(file: File): string {
+    const url = URL.createObjectURL(file);
+    previewUrls.current.add(url);
+    return url;
+  }
 
   function clearError(...keys: string[]) {
     setErrors((previous) => {
@@ -93,56 +163,124 @@ export function ProviderProfileForm({
     });
   }
 
-  function setField<K extends keyof typeof fields>(
-    key: K,
-    value: (typeof fields)[K],
+  function setSharedField(
+    key: "displayName" | "contactEmail" | "serviceAddress",
+    value: string,
   ) {
     setFields((previous) => ({ ...previous, [key]: value }));
     setSaved(false);
     setFormError(null);
-    clearError(key, key === "serviceAddress" ? "serviceAddress" : key);
+    clearError(key);
+  }
+
+  function patchService(
+    clientKey: string,
+    patch: Partial<ServiceFormState>,
+  ) {
+    setServices((previous) =>
+      previous.map((service) =>
+        service.clientKey === clientKey
+          ? { ...service, ...patch }
+          : service,
+      ),
+    );
+    setSaved(false);
+    setFormError(null);
+  }
+
+  function setServiceField<K extends keyof ServiceFormState>(
+    clientKey: string,
+    key: K,
+    value: ServiceFormState[K],
+  ) {
+    patchService(clientKey, { [key]: value });
+    clearError(`${clientKey}.${String(key)}`);
   }
 
   function updateWindow(
+    clientKey: string,
     dayType: keyof Availability,
     patch: Partial<TimeWindow>,
   ) {
-    setAvailability((previous) => ({
-      ...previous,
-      [dayType]: { ...previous[dayType], ...patch },
-    }));
-    setSaved(false);
-    setFormError(null);
-    clearError("availability");
+    const service = services.find((item) => item.clientKey === clientKey);
+    if (!service) return;
+    patchService(clientKey, {
+      availability: {
+        ...service.availability,
+        [dayType]: { ...service.availability[dayType], ...patch },
+      },
+    });
+    clearError(`${clientKey}.availability`);
   }
 
-  function handleCategoryChange(value: CategoryId) {
-    setFields((previous) => ({
-      ...previous,
+  function handleCategoryChange(clientKey: string, value: CategoryId) {
+    const service = services.find((item) => item.clientKey === clientKey);
+    if (!service) return;
+    patchService(clientKey, {
       category: value,
       serviceTitle:
-        previous.serviceTitle ||
+        service.serviceTitle ||
         (value !== "other" ? categoryLabel(locale, value) : ""),
-    }));
-    setSaved(false);
-    clearError("category", "serviceTitle", "customCategory");
+    });
+    clearError(
+      `${clientKey}.category`,
+      `${clientKey}.serviceTitle`,
+      `${clientKey}.customCategory`,
+    );
   }
 
-  function handlePhotoChange(file: File | null) {
-    setPhotoFile(file);
-    if (previewUrl) URL.revokeObjectURL(previewUrl);
-    setPreviewUrl(file ? URL.createObjectURL(file) : null);
-    setSaved(false);
-    clearError("photo");
-    if (file) {
-      const allowed = ["image/jpeg", "image/png", "image/webp"];
-      if (file.size > 5 * 1024 * 1024 || (file.type && !allowed.includes(file.type))) {
-        setErrors((previous) => ({
-          ...previous,
-          photo: t.providerForm.errors.photo,
-        }));
-      }
+  function handlePhotoChange(clientKey: string, file: File | null) {
+    const service = services.find((item) => item.clientKey === clientKey);
+    if (!service) return;
+    revokePreview(service.previewUrl);
+    patchService(clientKey, {
+      photoFile: file,
+      previewUrl: file ? rememberPreview(file) : null,
+    });
+    clearError(`${clientKey}.photo`);
+  }
+
+  function addService() {
+    if (services.length >= MAX_PROVIDER_SERVICES) {
+      setFormError(
+        interpolate(t.providerForm.errors.maxServices, {
+          count: MAX_PROVIDER_SERVICES,
+        }),
+      );
+      return;
     }
+    setServices((previous) => [
+      ...previous,
+      blankService(crypto.randomUUID()),
+    ]);
+    setSaved(false);
+    setFormError(null);
+  }
+
+  function removeService(clientKey: string) {
+    if (services.length <= 1) return;
+    const service = services.find((item) => item.clientKey === clientKey);
+    revokePreview(service?.previewUrl ?? null);
+    setServices((previous) =>
+      previous.filter((item) => item.clientKey !== clientKey),
+    );
+    setErrors((previous) =>
+      Object.fromEntries(
+        Object.entries(previous).filter(
+          ([key]) => !key.startsWith(`${clientKey}.`),
+        ),
+      ),
+    );
+    setSaved(false);
+    setFormError(null);
+  }
+
+  function focusFirstInvalid() {
+    requestAnimationFrame(() => {
+      document
+        .querySelector<HTMLElement>('[aria-invalid="true"]')
+        ?.focus();
+    });
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -152,60 +290,68 @@ export function ProviderProfileForm({
     setSaved(false);
 
     const nextErrors: Record<string, string> = {};
-    const priceCents = moneyToCents(fields.priceCents);
-    if (priceCents === null || priceCents < 1 || priceCents > 10_000_000) {
-      nextErrors.priceCents = t.providerForm.errors.price;
-    }
-    const radius = Number(fields.serviceRadiusKm);
-    if (!Number.isInteger(radius) || radius < 1 || radius > 100) {
-      nextErrors.serviceRadiusKm = t.providerForm.errors.radius;
-    }
-    if (
-      (availability.weekday.enabled &&
-        !isValidTimeWindow(availability.weekday)) ||
-      (availability.weekend.enabled &&
-        !isValidTimeWindow(availability.weekend))
-    ) {
-      nextErrors.availability = t.providerForm.errors.timeRange;
-    }
-    if (!currentPhotoUrl && !photoFile) {
-      nextErrors.photo = t.providerForm.errors.photoRequired;
-    }
-    if (photoFile) {
-      const allowed = ["image/jpeg", "image/png", "image/webp"];
-      if (
-        photoFile.size > 5 * 1024 * 1024 ||
-        (photoFile.type && !allowed.includes(photoFile.type))
-      ) {
-        nextErrors.photo = t.providerForm.errors.photo;
+    const servicePayloads = services.map((service) => {
+      const prefix = `${service.clientKey}.`;
+      const priceCents = moneyToCents(service.priceCents);
+      if (priceCents === null || priceCents < 1 || priceCents > 10_000_000) {
+        nextErrors[`${prefix}priceCents`] = t.providerForm.errors.price;
       }
-    }
-
+      const radius = Number(service.serviceRadiusKm);
+      if (!Number.isInteger(radius) || radius < 1 || radius > 100) {
+        nextErrors[`${prefix}serviceRadiusKm`] = t.providerForm.errors.radius;
+      }
+      if (
+        (service.availability.weekday.enabled &&
+          !isValidTimeWindow(service.availability.weekday)) ||
+        (service.availability.weekend.enabled &&
+          !isValidTimeWindow(service.availability.weekend))
+      ) {
+        nextErrors[`${prefix}availability`] = t.providerForm.errors.timeRange;
+      }
+      if (!service.currentPhotoUrl && !service.photoFile) {
+        nextErrors[`${prefix}photo`] = t.providerForm.errors.photoRequired;
+      }
+      if (service.photoFile && isInvalidImage(service.photoFile)) {
+        nextErrors[`${prefix}photo`] = t.providerForm.errors.photo;
+      }
+      return {
+        clientKey: service.clientKey,
+        ...(service.id ? { id: service.id } : {}),
+        category: service.category,
+        ...(service.category === "other"
+          ? { customCategory: service.customCategory.trim() }
+          : {}),
+        serviceTitle: service.serviceTitle.trim(),
+        description: service.description.trim(),
+        priceCents: priceCents ?? 0,
+        serviceRadiusKm: radius,
+        availability: service.availability,
+      };
+    });
     const payload = {
+      revision,
       displayName: fields.displayName.trim(),
       contactEmail: fields.contactEmail.trim(),
-      category: fields.category,
-      ...(fields.category === "other"
-        ? { customCategory: fields.customCategory.trim() }
-        : {}),
-      serviceTitle: fields.serviceTitle.trim(),
-      description: fields.description.trim(),
-      priceCents: priceCents ?? 0,
       serviceAddress: fields.serviceAddress.trim(),
-      serviceRadiusKm: radius,
-      availability,
+      services: servicePayloads,
     };
     const parsed = providerProfileSchema.safeParse(payload);
     if (!parsed.success) {
       for (const issue of parsed.error.issues) {
-        const top = issue.path[0];
-        const key =
-          top === undefined
-            ? "form"
-            : top === "availability"
-              ? "availability"
-              : String(top);
-        if (!nextErrors[key]) nextErrors[key] = t.providerForm.errors.invalid;
+        let key = String(issue.path[0] ?? "form");
+        if (issue.path[0] === "services" && typeof issue.path[1] === "number") {
+          const service = services[issue.path[1]];
+          if (service) {
+            const field =
+              issue.path[2] === "availability"
+                ? "availability"
+                : String(issue.path[2] ?? "form");
+            key = `${service.clientKey}.${field}`;
+          }
+        }
+        if (!nextErrors[key]) {
+          nextErrors[key] = t.providerForm.errors.invalid;
+        }
       }
     }
 
@@ -213,11 +359,7 @@ export function ProviderProfileForm({
       setErrors(nextErrors);
       setFormError(t.providerForm.errors.invalid);
       setSubmitting(false);
-      requestAnimationFrame(() => {
-        document
-          .querySelector<HTMLElement>('[aria-invalid="true"]')
-          ?.focus();
-      });
+      focusFirstInvalid();
       return;
     }
 
@@ -225,40 +367,50 @@ export function ProviderProfileForm({
     try {
       const token = await getIdToken();
       const formData = new FormData();
-      formData.set("profile", JSON.stringify(parsed.success ? parsed.data : payload));
-      if (photoFile) formData.set("photo", photoFile);
+      formData.set(
+        "profile",
+        JSON.stringify(parsed.success ? parsed.data : payload),
+      );
+      for (const service of services) {
+        if (service.photoFile) {
+          formData.append(
+            `photo:${service.clientKey}`,
+            service.photoFile,
+          );
+        }
+      }
       const result = await apiRequest<{ profile: OwnProviderProfile }>(
         "/api/provider/profile",
         { method: "PUT", token, formData },
       );
-      setCurrentPhotoUrl(result.profile.workPhotoUrl);
-      if (previewUrl) URL.revokeObjectURL(previewUrl);
-      setPreviewUrl(null);
-      setPhotoFile(null);
+      for (const url of previewUrls.current) URL.revokeObjectURL(url);
+      previewUrls.current.clear();
+      setServices(result.profile.services.map(serviceFromInitial));
+      setFields({
+        displayName: result.profile.displayName,
+        contactEmail: result.profile.contactEmail,
+        serviceAddress: result.profile.serviceLocation.input,
+      });
+      setRevision(result.profile.revision);
       setSaved(true);
     } catch (error) {
       let message = t.providerForm.errors.generic;
-      let field: string | undefined;
       if (error instanceof ApiClientError) {
-        field = error.field
-          ? error.field.startsWith("availability")
-            ? "availability"
-            : error.field
-          : undefined;
         switch (error.code) {
+          case "PROFILE_CONFLICT":
+            message = t.providerForm.errors.profileConflict;
+            break;
           case "ADDRESS_NOT_FOUND":
             message = t.providerForm.errors.addressNotFound;
-            field = "serviceAddress";
+            setErrors({ serviceAddress: message });
             break;
           case "PHOTO_REQUIRED":
             message = t.providerForm.errors.photoRequired;
-            field = "photo";
             break;
           case "INVALID_IMAGE":
           case "IMAGE_TOO_LARGE":
           case "PAYLOAD_TOO_LARGE":
             message = t.providerForm.errors.photo;
-            field = "photo";
             break;
           case "INVALID_INPUT":
             message = t.providerForm.errors.invalid;
@@ -267,14 +419,12 @@ export function ProviderProfileForm({
             message = t.providerForm.errors.generic;
         }
       }
-      if (field) setErrors({ [field]: message });
       setFormError(message);
     } finally {
       setSubmitting(false);
     }
   }
 
-  const photoSrc = previewUrl ?? currentPhotoUrl;
   const editing = Boolean(initial);
 
   return (
@@ -305,9 +455,9 @@ export function ProviderProfileForm({
         )}
 
         <fieldset className="form-section">
-          <legend>{t.providerForm.sectionService}</legend>
+          <legend>{t.providerForm.sectionProfile}</legend>
           <p className="form-section-hint">
-            {t.providerForm.sectionServiceHint}
+            {t.providerForm.sectionProfileHint}
           </p>
           <div className="form-grid">
             <div className="field">
@@ -324,7 +474,7 @@ export function ProviderProfileForm({
                 required
                 value={fields.displayName}
                 onChange={(event) =>
-                  setField("displayName", event.target.value)
+                  setSharedField("displayName", event.target.value)
                 }
                 aria-invalid={Boolean(errors.displayName) || undefined}
               />
@@ -345,9 +495,15 @@ export function ProviderProfileForm({
                 spellCheck={false}
                 required
                 value={fields.contactEmail}
-                onChange={(event) =>
-                  setField("contactEmail", event.target.value)
-                }
+                onChange={(event) => {
+                  setFields((previous) => ({
+                    ...previous,
+                    contactEmail: event.target.value,
+                  }));
+                  setSaved(false);
+                  setFormError(null);
+                  clearError("contactEmail");
+                }}
                 aria-describedby="provider-contact-email-help"
                 aria-invalid={Boolean(errors.contactEmail) || undefined}
               />
@@ -358,180 +514,12 @@ export function ProviderProfileForm({
                 <span className="field-error">{errors.contactEmail}</span>
               )}
             </div>
-            <div className="field">
-              <label className="label" htmlFor="provider-category">
-                {t.providerForm.category}
-              </label>
-              <select
-                id="provider-category"
-                name="category"
-                className="select"
-                value={fields.category}
-                onChange={(event) =>
-                  handleCategoryChange(event.target.value as CategoryId)
-                }
-                aria-invalid={Boolean(errors.category) || undefined}
-              >
-                {CATEGORY_IDS.map((category) => (
-                  <option key={category} value={category}>
-                    {categoryLabel(locale, category)}
-                  </option>
-                ))}
-              </select>
-              {errors.category && (
-                <span className="field-error">{errors.category}</span>
-              )}
-            </div>
-            {fields.category === "other" ? (
-              <div className="field">
-                <label className="label" htmlFor="provider-custom-category">
-                  {t.providerForm.customCategory}
-                </label>
-                <input
-                  id="provider-custom-category"
-                  name="customCategory"
-                  className="input"
-                  type="text"
-                  maxLength={40}
-                  required
-                  placeholder={t.providerForm.customCategoryPlaceholder}
-                  value={fields.customCategory}
-                  onChange={(event) =>
-                    setField("customCategory", event.target.value)
-                  }
-                  aria-invalid={Boolean(errors.customCategory) || undefined}
-                />
-                {errors.customCategory && (
-                  <span className="field-error">{errors.customCategory}</span>
-                )}
-              </div>
-            ) : (
-              <div className="field form-field-note" aria-hidden="true">
-                <span className="tag">{categoryLabel(locale, fields.category)}</span>
-              </div>
-            )}
-            <div className="field form-span-two">
-              <label className="label" htmlFor="provider-service-title">
-                {t.providerForm.serviceTitle}
-              </label>
-              <input
-                id="provider-service-title"
-                name="serviceTitle"
-                className="input"
-                type="text"
-                maxLength={80}
-                required
-                placeholder={t.providerForm.serviceTitlePlaceholder}
-                value={fields.serviceTitle}
-                onChange={(event) =>
-                  setField("serviceTitle", event.target.value)
-                }
-                aria-invalid={Boolean(errors.serviceTitle) || undefined}
-              />
-              {errors.serviceTitle && (
-                <span className="field-error">{errors.serviceTitle}</span>
-              )}
-            </div>
-            <div className="field form-span-two">
-              <label className="label" htmlFor="provider-description">
-                {t.providerForm.description}
-              </label>
-              <textarea
-                id="provider-description"
-                name="description"
-                className="textarea"
-                minLength={10}
-                maxLength={600}
-                required
-                value={fields.description}
-                onChange={(event) =>
-                  setField("description", event.target.value)
-                }
-                aria-describedby="provider-description-help"
-                aria-invalid={Boolean(errors.description) || undefined}
-              />
-              <span className="help" id="provider-description-help">
-                {t.providerForm.descriptionHelp}
-              </span>
-              {errors.description && (
-                <span className="field-error">{errors.description}</span>
-              )}
-            </div>
-            <div className="field">
-              <label className="label" htmlFor="provider-price">
-                {t.providerForm.price}
-              </label>
-              <input
-                id="provider-price"
-                name="price"
-                className="input"
-                type="text"
-                inputMode="decimal"
-                autoComplete="off"
-                required
-                value={fields.priceCents}
-                onChange={(event) =>
-                  setField("priceCents", event.target.value)
-                }
-                aria-describedby="provider-price-help"
-                aria-invalid={Boolean(errors.priceCents) || undefined}
-              />
-              <span className="help" id="provider-price-help">
-                {t.providerForm.priceHelp}
-              </span>
-              {errors.priceCents && (
-                <span className="field-error">{errors.priceCents}</span>
-              )}
-            </div>
-          </div>
-        </fieldset>
-
-        <fieldset className="form-section">
-          <legend>{t.providerForm.photo}</legend>
-          <p className="form-section-hint">{t.providerForm.photoHelp}</p>
-          <div className="photo-upload">
-            {photoSrc ? (
-              <Image
-                key={photoSrc}
-                src={photoSrc}
-                alt={t.providerForm.photoPreviewAlt}
-                width={320}
-                height={230}
-                unoptimized
-                className="photo-preview"
-              />
-            ) : (
-              <div className="photo-placeholder" aria-hidden="true">
-                +
-              </div>
-            )}
-            <div className="photo-controls">
-              <label className="btn btn-secondary photo-button" htmlFor="provider-photo">
-                {photoSrc ? t.providerForm.photoChange : t.providerForm.photo}
-                <input
-                  id="provider-photo"
-                  name="photo"
-                  className="visually-hidden"
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp"
-                  onChange={(event) =>
-                    handlePhotoChange(event.target.files?.[0] ?? null)
-                  }
-                  aria-invalid={Boolean(errors.photo) || undefined}
-                />
-              </label>
-              <span className="help">
-                {photoFile?.name ?? t.providerForm.photoHelp}
-              </span>
-              {errors.photo && (
-                <span className="field-error">{errors.photo}</span>
-              )}
-            </div>
           </div>
         </fieldset>
 
         <fieldset className="form-section">
           <legend>{t.providerForm.sectionArea}</legend>
+          <p className="form-section-hint">{t.providerForm.sectionAreaHint}</p>
           <div className="field">
             <label className="label" htmlFor="provider-address">
               {t.providerForm.address}
@@ -547,7 +535,7 @@ export function ProviderProfileForm({
               required
               value={fields.serviceAddress}
               onChange={(event) =>
-                setField("serviceAddress", event.target.value)
+                setSharedField("serviceAddress", event.target.value)
               }
               aria-describedby="provider-address-help"
               aria-invalid={Boolean(errors.serviceAddress) || undefined}
@@ -559,114 +547,401 @@ export function ProviderProfileForm({
               <span className="field-error">{errors.serviceAddress}</span>
             )}
           </div>
-          <div className="field">
-            <label className="label" htmlFor="provider-radius">
-              {t.providerForm.serviceRadius}
-            </label>
-            <input
-              id="provider-radius"
-              name="serviceRadiusKm"
-              className="input"
-              type="number"
-              inputMode="numeric"
-              min={1}
-              max={100}
-              step={1}
-              required
-              value={fields.serviceRadiusKm}
-              onChange={(event) =>
-                setField("serviceRadiusKm", event.target.value)
-              }
-              aria-describedby="provider-radius-help"
-              aria-invalid={Boolean(errors.serviceRadiusKm) || undefined}
-            />
-            <span className="help" id="provider-radius-help">
-              {t.providerForm.serviceRadiusHelp}
-            </span>
-            {errors.serviceRadiusKm && (
-              <span className="field-error">{errors.serviceRadiusKm}</span>
-            )}
-          </div>
         </fieldset>
 
         <fieldset className="form-section">
-          <legend>{t.providerForm.sectionHours}</legend>
-          <p className="form-section-hint">{t.providerForm.hoursHint}</p>
-          <div className="availability-grid">
-            {(["weekday", "weekend"] as Array<keyof Availability>).map(
-              (dayType) => {
-                const window = availability[dayType];
-                const title =
-                  dayType === "weekday"
-                    ? t.providerForm.weekday
-                    : t.providerForm.weekend;
-                return (
-                  <fieldset className="availability-card" key={dayType}>
-                    <legend>{title}</legend>
-                    <label className="checkbox-row" htmlFor={`${dayType}-enabled`}>
-                      <input
-                        id={`${dayType}-enabled`}
-                        name={`${dayType}Enabled`}
-                        type="checkbox"
-                        checked={window.enabled}
+          <legend>{t.providerForm.sectionService}</legend>
+          <p className="form-section-hint">
+            {t.providerForm.sectionServiceHint}
+          </p>
+          <div className="service-editor-list">
+            {services.map((service, index) => {
+              const key = service.clientKey;
+              const prefix = `service-${index}`;
+              const photoSrc = service.previewUrl ?? service.currentPhotoUrl;
+              const error = (field: string) => errors[`${key}.${field}`];
+              return (
+                <fieldset className="service-editor" key={key}>
+                  <legend>
+                    {interpolate(t.providerForm.serviceCardLabel, {
+                      number: index + 1,
+                    })}
+                  </legend>
+                  <div className="form-grid">
+                    <div className="field">
+                      <label
+                        className="label"
+                        htmlFor={`${prefix}-category`}
+                      >
+                        {t.providerForm.category}
+                      </label>
+                      <select
+                        id={`${prefix}-category`}
+                        name="category"
+                        className="select"
+                        value={service.category}
                         onChange={(event) =>
-                          updateWindow(dayType, {
-                            enabled: event.target.checked,
-                          })
+                          handleCategoryChange(
+                            key,
+                            event.target.value as CategoryId,
+                          )
+                        }
+                        aria-invalid={Boolean(error("category")) || undefined}
+                      >
+                        {CATEGORY_IDS.map((category) => (
+                          <option key={category} value={category}>
+                            {categoryLabel(locale, category)}
+                          </option>
+                        ))}
+                      </select>
+                      {error("category") && (
+                        <span className="field-error">{error("category")}</span>
+                      )}
+                    </div>
+                    {service.category === "other" ? (
+                      <div className="field">
+                        <label
+                          className="label"
+                          htmlFor={`${prefix}-custom-category`}
+                        >
+                          {t.providerForm.customCategory}
+                        </label>
+                        <input
+                          id={`${prefix}-custom-category`}
+                          name="customCategory"
+                          className="input"
+                          type="text"
+                          maxLength={40}
+                          required
+                          placeholder={t.providerForm.customCategoryPlaceholder}
+                          value={service.customCategory}
+                          onChange={(event) =>
+                            setServiceField(
+                              key,
+                              "customCategory",
+                              event.target.value,
+                            )
+                          }
+                          aria-invalid={
+                            Boolean(error("customCategory")) || undefined
+                          }
+                        />
+                        {error("customCategory") && (
+                          <span className="field-error">
+                            {error("customCategory")}
+                          </span>
+                        )}
+                      </div>
+                    ) : (
+                      <div className="field form-field-note" aria-hidden="true">
+                        <span className="tag">
+                          {categoryLabel(locale, service.category)}
+                        </span>
+                      </div>
+                    )}
+                    <div className="field form-span-two">
+                      <label className="label" htmlFor={`${prefix}-title`}>
+                        {t.providerForm.serviceTitle}
+                      </label>
+                      <input
+                        id={`${prefix}-title`}
+                        name="serviceTitle"
+                        className="input"
+                        type="text"
+                        maxLength={80}
+                        required
+                        placeholder={t.providerForm.serviceTitlePlaceholder}
+                        value={service.serviceTitle}
+                        onChange={(event) =>
+                          setServiceField(
+                            key,
+                            "serviceTitle",
+                            event.target.value,
+                          )
+                        }
+                        aria-invalid={Boolean(error("serviceTitle")) || undefined}
+                      />
+                      {error("serviceTitle") && (
+                        <span className="field-error">{error("serviceTitle")}</span>
+                      )}
+                    </div>
+                    <div className="field form-span-two">
+                      <label
+                        className="label"
+                        htmlFor={`${prefix}-description`}
+                      >
+                        {t.providerForm.description}
+                      </label>
+                      <textarea
+                        id={`${prefix}-description`}
+                        name="description"
+                        className="textarea"
+                        minLength={10}
+                        maxLength={600}
+                        required
+                        value={service.description}
+                        onChange={(event) =>
+                          setServiceField(
+                            key,
+                            "description",
+                            event.target.value,
+                          )
+                        }
+                        aria-describedby={`${prefix}-description-help`}
+                        aria-invalid={Boolean(error("description")) || undefined}
+                      />
+                      <span className="help" id={`${prefix}-description-help`}>
+                        {t.providerForm.descriptionHelp}
+                      </span>
+                      {error("description") && (
+                        <span className="field-error">{error("description")}</span>
+                      )}
+                    </div>
+                    <div className="field">
+                      <label className="label" htmlFor={`${prefix}-price`}>
+                        {t.providerForm.price}
+                      </label>
+                      <input
+                        id={`${prefix}-price`}
+                        name="priceCents"
+                        className="input"
+                        type="text"
+                        inputMode="decimal"
+                        autoComplete="off"
+                        required
+                        value={service.priceCents}
+                        onChange={(event) =>
+                          setServiceField(key, "priceCents", event.target.value)
+                        }
+                        aria-describedby={`${prefix}-price-help`}
+                        aria-invalid={Boolean(error("priceCents")) || undefined}
+                      />
+                      <span className="help" id={`${prefix}-price-help`}>
+                        {t.providerForm.priceHelp}
+                      </span>
+                      {error("priceCents") && (
+                        <span className="field-error">{error("priceCents")}</span>
+                      )}
+                    </div>
+                    <div className="field">
+                      <label className="label" htmlFor={`${prefix}-radius`}>
+                        {t.providerForm.serviceRadius}
+                      </label>
+                      <input
+                        id={`${prefix}-radius`}
+                        name="serviceRadiusKm"
+                        className="input"
+                        type="number"
+                        inputMode="numeric"
+                        min={1}
+                        max={100}
+                        step={1}
+                        required
+                        value={service.serviceRadiusKm}
+                        onChange={(event) =>
+                          setServiceField(
+                            key,
+                            "serviceRadiusKm",
+                            event.target.value,
+                          )
+                        }
+                        aria-describedby={`${prefix}-radius-help`}
+                        aria-invalid={
+                          Boolean(error("serviceRadiusKm")) || undefined
                         }
                       />
-                      <span>{t.providerForm.available}</span>
-                    </label>
-                    <div className="time-row">
-                      <div className="field">
-                        <label className="label" htmlFor={`${dayType}-start`}>
-                          {t.providerForm.start}
-                        </label>
-                        <input
-                          id={`${dayType}-start`}
-                          name={`${dayType}Start`}
-                          className="input"
-                          type="time"
-                          required={window.enabled}
-                          value={window.start}
-                          onChange={(event) =>
-                            updateWindow(dayType, {
-                              start: event.target.value,
-                            })
-                          }
-                          aria-invalid={
-                            Boolean(errors.availability) || undefined
-                          }
+                      <span className="help" id={`${prefix}-radius-help`}>
+                        {t.providerForm.serviceRadiusHelp}
+                      </span>
+                      {error("serviceRadiusKm") && (
+                        <span className="field-error">
+                          {error("serviceRadiusKm")}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="service-editor-block">
+                    <h3 className="service-editor-subtitle">
+                      {t.providerForm.photo}
+                    </h3>
+                    <p className="help">{t.providerForm.photoHelp}</p>
+                    <div className="photo-upload">
+                      {photoSrc ? (
+                        <Image
+                          key={photoSrc}
+                          src={photoSrc}
+                          alt={t.providerForm.photoPreviewAlt}
+                          width={320}
+                          height={230}
+                          unoptimized
+                          className="photo-preview"
                         />
-                      </div>
-                      <div className="field">
-                        <label className="label" htmlFor={`${dayType}-end`}>
-                          {t.providerForm.end}
+                      ) : (
+                        <div className="photo-placeholder" aria-hidden="true">
+                          +
+                        </div>
+                      )}
+                      <div className="photo-controls">
+                        <label
+                          className="btn btn-secondary photo-button"
+                          htmlFor={`${prefix}-photo`}
+                        >
+                          {photoSrc
+                            ? t.providerForm.photoChange
+                            : t.providerForm.photo}
+                          <input
+                            id={`${prefix}-photo`}
+                            name={`photo-${index}`}
+                            className="visually-hidden"
+                            type="file"
+                            accept="image/jpeg,image/png,image/webp"
+                            onChange={(event) =>
+                              handlePhotoChange(
+                                key,
+                                event.target.files?.[0] ?? null,
+                              )
+                            }
+                            aria-invalid={
+                              Boolean(error("photo")) || undefined
+                            }
+                          />
                         </label>
-                        <input
-                          id={`${dayType}-end`}
-                          name={`${dayType}End`}
-                          className="input"
-                          type="time"
-                          required={window.enabled}
-                          value={window.end}
-                          onChange={(event) =>
-                            updateWindow(dayType, { end: event.target.value })
-                          }
-                          aria-invalid={
-                            Boolean(errors.availability) || undefined
-                          }
-                        />
+                        <span className="help">
+                          {service.photoFile?.name ?? t.providerForm.photoHelp}
+                        </span>
+                        {error("photo") && (
+                          <span className="field-error">{error("photo")}</span>
+                        )}
                       </div>
                     </div>
+                  </div>
+
+                  <fieldset className="service-editor-block service-hours">
+                    <legend className="service-editor-subtitle">
+                      {t.providerForm.sectionHours}
+                    </legend>
+                    <p className="help">{t.providerForm.hoursHint}</p>
+                    <div className="availability-grid">
+                      {(["weekday", "weekend"] as Array<keyof Availability>).map(
+                        (dayType) => {
+                          const window = service.availability[dayType];
+                          const title =
+                            dayType === "weekday"
+                              ? t.providerForm.weekday
+                              : t.providerForm.weekend;
+                          return (
+                            <fieldset
+                              className="availability-card"
+                              key={dayType}
+                            >
+                              <legend>{title}</legend>
+                              <label
+                                className="checkbox-row"
+                                htmlFor={`${prefix}-${dayType}-enabled`}
+                              >
+                                <input
+                                  id={`${prefix}-${dayType}-enabled`}
+                                  name={`${dayType}Enabled`}
+                                  type="checkbox"
+                                  checked={window.enabled}
+                                  onChange={(event) =>
+                                    updateWindow(key, dayType, {
+                                      enabled: event.target.checked,
+                                    })
+                                  }
+                                />
+                                <span>{t.providerForm.available}</span>
+                              </label>
+                              <div className="time-row">
+                                <div className="field">
+                                  <label
+                                    className="label"
+                                    htmlFor={`${prefix}-${dayType}-start`}
+                                  >
+                                    {t.providerForm.start}
+                                  </label>
+                                  <input
+                                    id={`${prefix}-${dayType}-start`}
+                                    name={`${dayType}Start`}
+                                    className="input"
+                                    type="time"
+                                    required={window.enabled}
+                                    value={window.start}
+                                    onChange={(event) =>
+                                      updateWindow(key, dayType, {
+                                        start: event.target.value,
+                                      })
+                                    }
+                                    aria-invalid={
+                                      Boolean(error("availability")) ||
+                                      undefined
+                                    }
+                                  />
+                                </div>
+                                <div className="field">
+                                  <label
+                                    className="label"
+                                    htmlFor={`${prefix}-${dayType}-end`}
+                                  >
+                                    {t.providerForm.end}
+                                  </label>
+                                  <input
+                                    id={`${prefix}-${dayType}-end`}
+                                    name={`${dayType}End`}
+                                    className="input"
+                                    type="time"
+                                    required={window.enabled}
+                                    value={window.end}
+                                    onChange={(event) =>
+                                      updateWindow(key, dayType, {
+                                        end: event.target.value,
+                                      })
+                                    }
+                                    aria-invalid={
+                                      Boolean(error("availability")) ||
+                                      undefined
+                                    }
+                                  />
+                                </div>
+                              </div>
+                            </fieldset>
+                          );
+                        },
+                      )}
+                    </div>
+                    {error("availability") && (
+                      <span className="field-error">
+                        {error("availability")}
+                      </span>
+                    )}
                   </fieldset>
-                );
-              },
-            )}
+
+                  <div className="service-editor-actions">
+                    <button
+                      type="button"
+                      className="btn btn-secondary service-remove"
+                      onClick={() => removeService(key)}
+                      disabled={services.length === 1}
+                    >
+                      {t.providerForm.removeService}
+                    </button>
+                  </div>
+                </fieldset>
+              );
+            })}
           </div>
-          {errors.availability && (
-            <span className="field-error">{errors.availability}</span>
-          )}
+          <div className="service-add-row">
+            <button
+              type="button"
+              id="provider-add-service"
+              className="btn btn-secondary"
+              onClick={addService}
+              disabled={services.length >= MAX_PROVIDER_SERVICES}
+            >
+              {t.providerForm.addService}
+            </button>
+          </div>
         </fieldset>
 
         <div className="provider-form-actions">

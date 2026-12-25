@@ -39,9 +39,11 @@ const PERIODS: Period[] = ["morning", "afternoon"];
 
 export function BookingCalendar({
   providerId,
+  serviceId,
   origin,
 }: {
   providerId: string;
+  serviceId: string;
   origin?: string;
 }) {
   const { locale, t } = useI18n();
@@ -57,11 +59,10 @@ export function BookingCalendar({
 
   useEffect(() => {
     let active = true;
-    const query = requestedMonth
-      ? `?month=${encodeURIComponent(requestedMonth)}`
-      : "";
+    const query = new URLSearchParams({ serviceId });
+    if (requestedMonth) query.set("month", requestedMonth);
     apiRequest<ProviderMonthAvailability>(
-      `/api/providers/${encodeURIComponent(providerId)}/availability${query}`,
+      `/api/providers/${encodeURIComponent(providerId)}/availability?${query.toString()}`,
     )
       .then((result) => {
         if (!active) return;
@@ -76,7 +77,7 @@ export function BookingCalendar({
     return () => {
       active = false;
     };
-  }, [providerId, requestedMonth, attempt]);
+  }, [providerId, serviceId, requestedMonth, attempt]);
 
   function changeMonth(delta: number) {
     if (!data) return;
@@ -142,7 +143,7 @@ export function BookingCalendar({
       }`
     : null;
   const bookHref = selected
-    ? `/providers/${encodeURIComponent(providerId)}/book?date=${
+    ? `/providers/${encodeURIComponent(providerId)}/book?serviceId=${encodeURIComponent(serviceId)}&date=${
         selected.date
       }&period=${selected.period}${
         origin ? `&origin=${encodeURIComponent(origin)}` : ""

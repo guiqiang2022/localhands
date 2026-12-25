@@ -1396,6 +1396,71 @@ img {
   text-underline-offset: 0.28rem;
 }
 
+.provider-services {
+  padding-block: 0.5rem 2rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.service-picker-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: 0.8rem;
+  margin: 1rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.service-picker-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.45rem;
+  height: 100%;
+  padding: 1rem;
+  border: 1.5px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+  color: var(--ink);
+  text-decoration: none;
+  box-shadow: var(--shadow-soft);
+}
+
+.service-picker-card:hover {
+  border-color: var(--ink);
+  text-decoration: none;
+}
+
+.service-picker-card.is-selected {
+  border-color: var(--cobalt);
+  background: rgba(36, 83, 230, 0.055);
+  box-shadow: 0 0 0 2px rgba(36, 83, 230, 0.18);
+}
+
+.service-picker-title {
+  font-family: var(--font-heading-family);
+  font-size: 1.4rem;
+  line-height: 1.08;
+  letter-spacing: -0.02em;
+}
+
+.service-picker-meta {
+  color: var(--ink-soft);
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+.service-picker-selected {
+  display: inline-flex;
+  align-items: center;
+  min-height: 1.7rem;
+  padding: 0.1rem 0.6rem;
+  border-radius: 999px;
+  background: var(--ink);
+  color: #fff;
+  font-size: 0.74rem;
+  font-weight: 700;
+}
+
 .provider-hero {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -2147,6 +2212,66 @@ img {
 
 .provider-form-actions .btn {
   min-width: 12rem;
+}
+
+.service-editor-list {
+  display: grid;
+  gap: 1rem;
+}
+
+.service-editor {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 1.1rem;
+  border: 1.5px solid var(--line-strong);
+  border-radius: 18px;
+  background: var(--paper);
+}
+
+.service-editor > legend {
+  padding-inline: 0.45rem;
+  font-family: var(--font-heading-family);
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+}
+
+.service-editor-block {
+  min-inline-size: 0;
+  margin: 1.15rem 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.service-editor-subtitle {
+  margin: 0 0 0.35rem;
+  padding: 0;
+  font-family: var(--font-heading-family);
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+.service-editor-block > .help {
+  display: block;
+  margin-block-end: 0.65rem;
+}
+
+.service-editor-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-block-start: 1rem;
+}
+
+.service-remove {
+  min-height: 44px;
+}
+
+.service-add-row {
+  margin-block-start: 1rem;
+}
+
+.service-add-row .btn {
+  min-height: 48px;
 }
 
 .form-success {

@@ -125,7 +125,7 @@ export default async function SearchPage({
           ) : (
             <ol className="result-list" aria-label={t.search.resultListLabel}>
               {data.results.map((result) => (
-                <li key={result.uid}>
+                <li key={`${result.providerId}:${result.serviceId}`}>
                   <SearchResultCard
                     result={result}
                     searchAddress={address}

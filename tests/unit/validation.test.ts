@@ -239,7 +239,8 @@ describe("booking and review validation", () => {
   });
 
   it("requires a non-empty serviceId on a booking", () => {
-    const { serviceId: _omitted, ...withoutService } = booking;
+    const withoutService: Partial<typeof booking> = { ...booking };
+    delete withoutService.serviceId;
     expect(() => validateBookingInput(withoutService)).toThrow();
     expect(() => validateBookingInput({ ...booking, serviceId: "  " })).toThrow();
   });

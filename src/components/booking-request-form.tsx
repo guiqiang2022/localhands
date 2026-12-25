@@ -4,7 +4,7 @@ import type { User } from "firebase/auth";
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { ApiClientError, apiRequest } from "@/lib/client/api";
-import type { PublicProvider } from "@/lib/domain/search";
+import type { PublicService } from "@/lib/domain/search";
 import type { Period } from "@/lib/domain/types";
 import {
   formatCalendarDate,
@@ -16,7 +16,7 @@ import { useAuth } from "./auth-provider";
 import { useI18n } from "./i18n-provider";
 
 interface BookingFormProps {
-  provider: PublicProvider;
+  service: PublicService;
   date: string;
   period: Period;
   origin: string;
@@ -36,6 +36,7 @@ function failureFor(
     case "BOOKER_BUSY":
       return { message: t.booking.errors.bookerBusy };
     case "SLOT_NOT_OFFERED":
+    case "SERVICE_NOT_FOUND":
     case "DATE_IN_PAST":
     case "BOOKING_EXPIRED":
     case "NO_ARRIVAL_TIME_LEFT":
@@ -80,7 +81,7 @@ export function BookingRequestForm(props: BookingFormProps) {
 }
 
 function SignedInBookingForm({
-  provider,
+  service,
   date,
   period,
   origin,
@@ -116,7 +117,7 @@ function SignedInBookingForm({
         <h1>{t.booking.successTitle}</h1>
         <p>
           {interpolate(t.booking.successBody, {
-            provider: provider.displayName,
+            provider: service.displayName,
           })}
         </p>
         <p className="booking-reference">
@@ -143,7 +144,8 @@ function SignedInBookingForm({
         method: "POST",
         token,
         body: {
-          providerId: provider.uid,
+          providerId: service.providerId,
+          serviceId: service.serviceId,
           date,
           period,
           bookerName: form.bookerName.trim(),
@@ -176,8 +178,8 @@ function SignedInBookingForm({
         aria-label={t.booking.summaryTitle}
       >
         <p className="kicker">{t.booking.summaryTitle}</p>
-        <h2>{provider.serviceTitle}</h2>
-        <p className="booking-provider">{provider.displayName}</p>
+        <h2>{service.serviceTitle}</h2>
+        <p className="booking-provider">{service.displayName}</p>
         <dl className="booking-facts">
           <div>
             <dt>{t.booking.summaryTitle}</dt>
@@ -188,7 +190,7 @@ function SignedInBookingForm({
           <div>
             <dt>{t.booking.priceLabel}</dt>
             <dd>
-              {formatMoney(provider.priceCents, provider.currency, locale)}
+              {formatMoney(service.priceCents, service.currency, locale)}
             </dd>
           </div>
         </dl>

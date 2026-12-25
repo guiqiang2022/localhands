@@ -125,6 +125,8 @@ export async function seedSecondProvider(
 export async function seedPastConfirmedBooking(input: {
   providerId: string;
   serviceId: string;
+  photoPath?: string;
+  photoContentType?: string;
   bookerId: string;
   bookerEmail: string;
   bookerName: string;
@@ -135,6 +137,14 @@ export async function seedPastConfirmedBooking(input: {
     providerId: input.providerId,
     serviceId: input.serviceId,
     bookerId: input.bookerId,
+    ...(input.photoPath
+      ? {
+          photoPath: input.photoPath,
+          ...(input.photoContentType
+            ? { photoContentType: input.photoContentType }
+            : {}),
+        }
+      : {}),
     serviceSnapshot: {
       title: "Home cleaning",
       category: "cleaning",

@@ -92,6 +92,9 @@ test("complete neighbourhood booking, confirmation, notification and review jour
   await providerPage
     .locator("#provider-contact-email")
     .fill(PROVIDER_EMAIL);
+  await expect(
+    providerPage.getByText("New booking requests are sent to this address."),
+  ).toHaveCount(0);
   await providerPage
     .locator("#provider-address")
     .fill("123 King St W, Toronto, ON");
@@ -281,6 +284,14 @@ test("complete neighbourhood booking, confirmation, notification and review jour
     .fill("123 King St W, Toronto, ON");
   await bookerPage.locator("#booking-door").fill("Unit 7");
   await bookerPage.locator("#booking-note").fill("Please ring the bell.");
+  await bookerPage.locator("#booking-photo").setInputFiles({
+    name: "roof-before.png",
+    mimeType: "image/png",
+    buffer: workSample,
+  });
+  await expect(
+    bookerPage.getByAltText("Selected work-object photo"),
+  ).toBeVisible();
   await bookerPage
     .getByRole("button", { name: "Request this booking" })
     .click();
@@ -294,6 +305,17 @@ test("complete neighbourhood booking, confirmation, notification and review jour
     .innerText();
   const bookingId = bookingReference.split(/[:：]/).pop()!.trim();
   expect(bookingId).toBeTruthy();
+  const bookingData = (
+    await e2eDb.collection("bookings").doc(bookingId).get()
+  ).data();
+  expect(bookingData?.photoPath).toMatch(
+    new RegExp(`^bookings/${bookingId}/[0-9a-f-]+\\.png$`),
+  );
+  expect(bookingData?.photoContentType).toBe("image/png");
+  const bookingPhotoPath = String(bookingData?.photoPath);
+  expect(
+    (await fetch(`${APP_URL}/api/images/${bookingPhotoPath}`)).status,
+  ).toBe(404);
 
   // Provider email arrives in the local outbox with the booker's private contact details.
   await expect
@@ -312,6 +334,8 @@ test("complete neighbourhood booking, confirmation, notification and review jour
     expect(content).toContain("123 King St W, Toronto, ON");
     expect(content).toContain("Home cleaning");
     expect(content).toContain("paid directly");
+    expect(content).toContain("Work-object photo");
+    expect(content).toContain("Attached — view it in your dashboard.");
   }
   expect(createdMail?.html).not.toContain("Please ring the bell.");
 
@@ -330,6 +354,17 @@ test("complete neighbourhood booking, confirmation, notification and review jour
   await expect(providerCard).toContainText("Unit 7");
   await expect(providerCard).toContainText("123 King St W, Toronto, ON");
   await expect(providerCard).toContainText("Please ring the bell.");
+  await expect(providerCard.locator(".booking-photo")).toBeVisible();
+  await expect(providerCard.locator(".booking-photo-block")).toContainText(
+    "Work-object photo",
+  );
+  await expect
+    .poll(() =>
+      providerCard
+        .locator(".booking-photo")
+        .evaluate((image) => (image as HTMLImageElement).naturalWidth),
+    )
+    .toBeGreaterThan(0);
   await providerPage.screenshot({
     path: "test-results/qa/desktop-provider-dashboard.png",
     fullPage: true,
@@ -401,6 +436,7 @@ test("complete neighbourhood booking, confirmation, notification and review jour
   await expect(bookerCard.locator(".status-badge")).toHaveText("Confirmed");
   await expect(bookerCard).toContainText("14:30");
   await expect(bookerCard).toContainText("Maya Rivera");
+  await expect(bookerCard.locator(".booking-photo")).toBeVisible();
 
   // A second booker cannot claim the locked slot via another service of the same provider.
   const otherContext = await browser.newContext({ locale: "en-CA" });
@@ -443,6 +479,8 @@ test("complete neighbourhood booking, confirmation, notification and review jour
   const pastBookingId = await seedPastConfirmedBooking({
     providerId: providerUser.uid,
     serviceId: cleaningServiceId,
+    photoPath: bookingPhotoPath,
+    photoContentType: "image/png",
     bookerId: bookerUser.uid,
     bookerEmail: BOOKER_EMAIL,
     bookerName: "Alex Booker",
@@ -464,7 +502,7 @@ test("complete neighbourhood booking, confirmation, notification and review jour
     mimeType: "image/png",
     buffer: workSample,
   });
-  await expect(pastCard).toContainText("1 of 3 photos chosen");
+  await expect(pastCard.getByAltText("Selected result photo")).toBeVisible();
   await pastCard
     .getByRole("button", { name: "Submit review" })
     .click();
@@ -479,6 +517,9 @@ test("complete neighbourhood booking, confirmation, notification and review jour
     "Wonderful help and a spotless kitchen.",
   );
   expect(review.data()?.photoPaths).toHaveLength(1);
+  expect(String(review.data()?.beforePhotoPath)).toMatch(
+    new RegExp(`^reviews/${pastBookingId}/[0-9a-f-]+\\.png$`),
+  );
 
   const reviewPage = await browser.newPage({ locale: "en-CA" });
   await reviewPage.goto(
@@ -487,14 +528,22 @@ test("complete neighbourhood booking, confirmation, notification and review jour
   await expect(
     reviewPage.getByText("Wonderful help and a spotless kitchen."),
   ).toBeVisible();
-  await expect(reviewPage.locator(".review-photos img")).toHaveCount(1);
-  await expect
-    .poll(() =>
-      reviewPage
-        .locator(".review-photos img")
-        .evaluate((image) => (image as HTMLImageElement).naturalWidth),
-    )
-    .toBeGreaterThan(0);
+  await expect(reviewPage.locator(".review-comparison img")).toHaveCount(2);
+  await expect(
+    reviewPage.locator(".review-comparison figcaption"),
+  ).toHaveText(["Before", "After"]);
+  for (const image of await reviewPage.locator(".review-comparison img").all()) {
+    await expect
+      .poll(() =>
+        image.evaluate((element) => (element as HTMLImageElement).naturalWidth),
+      )
+      .toBeGreaterThan(0);
+  }
+  await reviewPage.screenshot({
+    path: "test-results/qa/desktop-review-comparison.png",
+    fullPage: true,
+    caret: "initial",
+  });
   await expect(
     reviewPage.locator(".provider-facts .star-rating"),
   ).toContainText("5.0");

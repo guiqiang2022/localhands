@@ -217,6 +217,7 @@ describe("booking action clock boundaries", () => {
     const date = nextWeekday();
     const input = {
       providerId: provider.uid,
+      serviceId: "svc-main",
       date,
       period: "morning" as const,
       bookerName: "Alex Booker",

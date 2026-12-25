@@ -18,6 +18,7 @@ export interface DayAvailability {
 }
 
 export interface ProviderMonthAvailability {
+  serviceId: string;
   month: string;
   today: string;
   maxDate: string;
@@ -40,12 +41,15 @@ export function bookingClockConfig(): {
 
 export async function getProviderMonth(
   providerId: string,
+  serviceId: string,
   month?: string,
   now: Date = new Date(),
 ): Promise<ProviderMonthAvailability> {
   const { timeZone, leadMinutes } = bookingClockConfig();
   const record = await getProviderRecord(providerId);
   if (!record) throw new ApiError("PROVIDER_NOT_FOUND", 404);
+  const service = record.services.find((item) => item.id === serviceId);
+  if (!service) throw new ApiError("SERVICE_NOT_FOUND", 404, "serviceId");
 
   const today = DateTime.fromJSDate(now, { zone: timeZone }).toISODate();
   if (!today) throw new Error("Could not determine marketplace date.");
@@ -77,7 +81,7 @@ export async function getProviderMonth(
       new Set(
         bookablePeriods(
           date,
-          record.availability,
+          service.availability,
           now,
           timeZone,
           leadMinutes,
@@ -117,6 +121,7 @@ export async function getProviderMonth(
   }
 
   return {
+    serviceId,
     month: targetMonth,
     today,
     maxDate,

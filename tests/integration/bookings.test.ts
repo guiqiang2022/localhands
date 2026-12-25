@@ -3,9 +3,9 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { GET, POST } from "@/app/api/bookings/route";
 import { getAdminDb } from "@/lib/server/firebase-admin";
 import { bookerLockId, slotLockId } from "@/lib/server/ids";
-import type { ProviderRecord } from "@/lib/server/providers";
 import type { TestUser } from "./helpers";
 import { resetEmulator, signUpTestUser } from "./helpers";
+import { seedProviderRecord } from "./test-data";
 
 const TZ = "America/Toronto";
 
@@ -15,45 +15,6 @@ function nextWeekday(): string {
   return date.toISODate()!;
 }
 
-async function seedProvider(
-  uid: string,
-  overrides: Partial<ProviderRecord> = {},
-): Promise<ProviderRecord> {
-  const data: ProviderRecord = {
-    uid,
-    displayName: `Provider ${uid}`,
-    contactEmail: `${uid}@example.com`,
-    locale: "en",
-    category: "cleaning",
-    serviceTitle: "Home cleaning",
-    description: "A careful clean for busy neighbours.",
-    priceCents: 5500,
-    currency: "CAD",
-    workPhotoPath: `providers/${uid}/work/photo.png`,
-    workPhotoContentType: "image/png",
-    serviceLocation: {
-      input: "123 King St W, Toronto, ON",
-      formattedAddress: "123 King St W, Toronto, ON, Canada",
-      lat: 43.6487,
-      lng: -79.3832,
-    },
-    locationPrecision: "ROOFTOP",
-    serviceRadiusKm: 15,
-    availability: {
-      weekday: { enabled: true, start: "09:00", end: "17:00" },
-      weekend: { enabled: true, start: "10:00", end: "16:00" },
-    },
-    ratingSum: 0,
-    ratingCount: 0,
-    ratingAvg: 0,
-    createdAt: new Date("2026-12-01T12:00:00Z"),
-    updatedAt: new Date("2026-12-01T12:00:00Z"),
-    ...overrides,
-  };
-  await getAdminDb().collection("providers").doc(uid).set(data);
-  return data;
-}
-
 function payload(
   providerId: string,
   date: string,
@@ -61,6 +22,7 @@ function payload(
 ): Record<string, unknown> {
   return {
     providerId,
+    serviceId: "svc-main",
     date,
     period: "morning",
     bookerName: "Alex Chen",
@@ -101,7 +63,7 @@ describe("booking creation", () => {
 
   it("creates a pending booking with snapshots and both deterministic locks", async () => {
     const booker = await signUpTestUser("Alex Chen");
-    await seedProvider("provider-1");
+    await seedProviderRecord("provider-1");
     const date = nextWeekday();
 
     const response = await postBooking(booker, payload("provider-1", date));
@@ -116,6 +78,7 @@ describe("booking creation", () => {
     expect(booking.exists).toBe(true);
     expect(booking.data()).toMatchObject({
       providerId: "provider-1",
+      serviceId: "svc-main",
       bookerId: booker.uid,
       date,
       period: "morning",
@@ -125,7 +88,7 @@ describe("booking creation", () => {
         category: "cleaning",
         priceCents: 5500,
         currency: "CAD",
-        providerName: "Provider provider-1",
+        providerName: "Maya Rivera",
       },
       contact: {
         bookerName: "Alex Chen",
@@ -175,7 +138,7 @@ describe("booking creation", () => {
   });
 
   it("lets exactly one of two parallel requests win the same provider slot", async () => {
-    await seedProvider("provider-1");
+    await seedProviderRecord("provider-1");
     const [first, second] = await Promise.all([
       signUpTestUser("First"),
       signUpTestUser("Second"),
@@ -207,8 +170,8 @@ describe("booking creation", () => {
   });
 
   it("prevents the same booker from holding two providers at one date and period", async () => {
-    await seedProvider("provider-1");
-    await seedProvider("provider-2");
+    await seedProviderRecord("provider-1");
+    await seedProviderRecord("provider-2");
     const booker = await signUpTestUser("Alex Chen");
     const date = nextWeekday();
 
@@ -249,16 +212,149 @@ describe("booking creation", () => {
     ).toBe(firstBody.bookingId);
   });
 
+  it("lets only one of two services from the same provider take a date and period", async () => {
+    await seedProviderRecord("provider-1", {
+      services: [
+        { id: "svc-main" },
+        {
+          id: "svc-second",
+          category: "gardening",
+          serviceTitle: "Garden rescue",
+          priceCents: 3500,
+        },
+      ],
+    });
+    const [first, second] = await Promise.all([
+      signUpTestUser("First"),
+      signUpTestUser("Second"),
+    ]);
+    const date = nextWeekday();
+
+    const firstResponse = await postBooking(
+      first,
+      payload("provider-1", date, { serviceId: "svc-main" }),
+    );
+    expect(firstResponse.status).toBe(201);
+    const secondResponse = await postBooking(
+      second,
+      payload("provider-1", date, { serviceId: "svc-second" }),
+    );
+    expect(secondResponse.status).toBe(409);
+    expect(await secondResponse.json()).toEqual({
+      error: { code: "SLOT_TAKEN" },
+    });
+
+    const lock = await getAdminDb()
+      .collection("slotLocks")
+      .doc(slotLockId("provider-1", date, "morning"))
+      .get();
+    expect(lock.exists).toBe(true);
+    expect(lock.data()).toMatchObject({
+      serviceId: "svc-main",
+      bookingId: ((await firstResponse.json()) as { bookingId: string })
+        .bookingId,
+    });
+  });
+
+  it("uses the selected service's availability, radius, price, and snapshot", async () => {
+    await seedProviderRecord("multi", {
+      services: [
+        { id: "svc-clean" },
+        {
+          id: "svc-repair",
+          category: "handyman",
+          serviceTitle: "Shelf repair",
+          description: "A steady hand for a wobbly shelf or cabinet.",
+          priceCents: 2300,
+          serviceRadiusKm: 1,
+          availability: {
+            weekday: { enabled: true, start: "14:00", end: "18:00" },
+            weekend: { enabled: true, start: "10:00", end: "16:00" },
+          },
+        },
+      ],
+    });
+    const booker = await signUpTestUser("Service Picker");
+    const date = nextWeekday();
+
+    const outside = await postBooking(
+      booker,
+      payload("multi", date, {
+        serviceId: "svc-repair",
+        period: "afternoon",
+        address: "M5V 2T6",
+      }),
+    );
+    expect(outside.status).toBe(400);
+    expect(await outside.json()).toEqual({
+      error: { code: "OUTSIDE_SERVICE_AREA", field: "address" },
+    });
+
+    const notOffered = await postBooking(
+      booker,
+      payload("multi", date, {
+        serviceId: "svc-repair",
+        period: "morning",
+      }),
+    );
+    expect(notOffered.status).toBe(400);
+    expect(await notOffered.json()).toEqual({
+      error: { code: "SLOT_NOT_OFFERED", field: "period" },
+    });
+
+    const missing = await postBooking(
+      booker,
+      payload("multi", date, { serviceId: "svc-does-not-exist" }),
+    );
+    expect(missing.status).toBe(404);
+    expect(await missing.json()).toEqual({
+      error: { code: "SERVICE_NOT_FOUND", field: "serviceId" },
+    });
+
+    const accepted = await postBooking(
+      booker,
+      payload("multi", date, {
+        serviceId: "svc-repair",
+        period: "afternoon",
+      }),
+    );
+    expect(accepted.status).toBe(201);
+    const { bookingId } = (await accepted.json()) as { bookingId: string };
+    const booking = await getAdminDb()
+      .collection("bookings")
+      .doc(bookingId)
+      .get();
+    expect(booking.data()).toMatchObject({
+      providerId: "multi",
+      serviceId: "svc-repair",
+      period: "afternoon",
+      serviceSnapshot: {
+        title: "Shelf repair",
+        category: "handyman",
+        priceCents: 2300,
+        currency: "CAD",
+        providerName: "Maya Rivera",
+      },
+      availabilitySnapshot: {
+        enabled: true,
+        start: "14:00",
+        end: "18:00",
+      },
+    });
+  });
+
   it("rejects self-booking, out-of-area service, unoffered periods, and past dates without writing locks", async () => {
     const date = nextWeekday();
     const owner = await signUpTestUser("Owner");
-    await seedProvider(owner.uid);
+    await seedProviderRecord(owner.uid);
     const own = await postBooking(owner, payload(owner.uid, date));
     expect(own.status).toBe(400);
     expect(await own.json()).toMatchObject({ error: { code: "SELF_BOOKING" } });
 
     const booker = await signUpTestUser("Alex Chen");
-    await seedProvider("small-radius", { serviceRadiusKm: 1 });
+    await seedProviderRecord("small-radius", {
+      services: [{ id: "svc-main", serviceRadiusKm: 1 }],
+    });
     const far = await postBooking(
       booker,
       payload("small-radius", date, { address: "M5V 2T6" }),
@@ -268,11 +364,16 @@ describe("booking creation", () => {
       error: { code: "OUTSIDE_SERVICE_AREA", field: "address" },
     });
 
-    await seedProvider("afternoon-only", {
-      availability: {
-        weekday: { enabled: true, start: "14:00", end: "18:00" },
-        weekend: { enabled: true, start: "10:00", end: "16:00" },
-      },
+    await seedProviderRecord("afternoon-only", {
+      services: [
+        {
+          id: "svc-main",
+          availability: {
+            weekday: { enabled: true, start: "14:00", end: "18:00" },
+            weekend: { enabled: true, start: "10:00", end: "16:00" },
+          },
+        },
+      ],
     });
     const notOffered = await postBooking(
       booker,
@@ -316,7 +417,7 @@ describe("booking lists and visibility", () => {
     const providerUser = await signUpTestUser("Maya Provider");
     const booker = await signUpTestUser("Alex Bookish");
     const stranger = await signUpTestUser("Sam Stranger");
-    await seedProvider(providerUser.uid);
+    await seedProviderRecord(providerUser.uid);
     const date = nextWeekday();
 
     const created = await postBooking(

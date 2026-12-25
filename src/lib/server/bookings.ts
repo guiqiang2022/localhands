@@ -53,6 +53,7 @@ export interface BookingServiceLocation {
 
 export interface BookingRecord {
   providerId: string;
+  serviceId: string;
   bookerId: string;
   serviceSnapshot: BookingServiceSnapshot;
   date: string;
@@ -72,6 +73,7 @@ export interface BookingRecord {
 export interface BookingView {
   id: string;
   providerId: string;
+  serviceId: string;
   bookerId: string;
   serviceSnapshot: BookingServiceSnapshot;
   date: string;
@@ -108,6 +110,7 @@ export function toBookingView(id: string, data: BookingRecord): BookingView {
   return {
     id,
     providerId: data.providerId,
+    serviceId: data.serviceId,
     bookerId: data.bookerId,
     serviceSnapshot: data.serviceSnapshot,
     date: data.date,
@@ -164,6 +167,12 @@ export async function createBooking(
     if (bookerLock.exists) throw new ApiError("BOOKER_BUSY", 409);
 
     const provider = providerSnapshot.data() as ProviderRecord;
+    const service = provider.services.find(
+      (candidate) => candidate.id === input.serviceId,
+    );
+    if (!service) {
+      throw new ApiError("SERVICE_NOT_FOUND", 404, "serviceId");
+    }
     const now = new Date();
     const { timeZone, leadMinutes } = bookingClockConfig();
 
@@ -173,7 +182,7 @@ export async function createBooking(
     if (
       !bookablePeriods(
         input.date,
-        provider.availability,
+        service.availability,
         now,
         timeZone,
         leadMinutes,
@@ -189,29 +198,30 @@ export async function createBooking(
         lng: provider.serviceLocation.lng,
       },
     );
-    if (distanceKm > provider.serviceRadiusKm) {
+    if (distanceKm > service.serviceRadiusKm) {
       throw new ApiError("OUTSIDE_SERVICE_AREA", 400, "address");
     }
 
-    const window = windowForDate(provider.availability, input.date);
+    const window = windowForDate(service.availability, input.date);
     const { note, ...contactBase } = input;
     const contact: BookingContact = {
       ...contactBase,
       ...(note ? { note } : {}),
     };
     const serviceSnapshot: BookingServiceSnapshot = {
-      title: provider.serviceTitle,
-      category: provider.category,
-      ...(provider.customCategory
-        ? { customCategory: provider.customCategory }
+      title: service.serviceTitle,
+      category: service.category,
+      ...(service.customCategory
+        ? { customCategory: service.customCategory }
         : {}),
-      priceCents: provider.priceCents,
-      currency: provider.currency,
+      priceCents: service.priceCents,
+      currency: service.currency,
       providerName: provider.displayName,
     };
 
     const booking: BookingRecord = {
       providerId: input.providerId,
+      serviceId: input.serviceId,
       bookerId,
       serviceSnapshot,
       date: input.date,
@@ -232,6 +242,7 @@ export async function createBooking(
     transaction.set(providerLockRef, {
       bookingId: bookingRef.id,
       providerId: input.providerId,
+      serviceId: input.serviceId,
       bookerId,
       date: input.date,
       period: input.period,
@@ -240,6 +251,7 @@ export async function createBooking(
     transaction.set(bookerLockRef, {
       bookingId: bookingRef.id,
       providerId: input.providerId,
+      serviceId: input.serviceId,
       bookerId,
       date: input.date,
       period: input.period,

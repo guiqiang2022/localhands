@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { PUT as putOwnProfile } from "@/app/api/provider/profile/route";
 import { getAdminDb } from "@/lib/server/firebase-admin";
+import type { OwnProviderProfile } from "@/lib/server/providers";
 import { createReview } from "@/lib/server/reviews";
 import { tinyPngFile } from "../fixtures/tiny-png";
 import { resetEmulator, signUpTestUser } from "./helpers";
@@ -27,14 +28,12 @@ vi.mock("@/lib/server/geocoder", async (importOriginal) => {
   };
 });
 
-const profile = {
-  displayName: "Maya Rivera",
-  contactEmail: "maya@example.com",
+const service = {
+  clientKey: "draft-main",
   category: "cleaning",
   serviceTitle: "Home cleaning",
   description: "A careful clean for busy neighbours.",
   priceCents: 5500,
-  serviceAddress: "123 King St W, Toronto, ON",
   serviceRadiusKm: 15,
   availability: {
     weekday: { enabled: true, start: "09:00", end: "17:00" },
@@ -42,29 +41,42 @@ const profile = {
   },
 };
 
+const profile = {
+  revision: null,
+  displayName: "Maya Rivera",
+  contactEmail: "maya@example.com",
+  serviceAddress: "123 King St W, Toronto, ON",
+  services: [service],
+};
+
 describe("provider profile and review concurrency", () => {
   beforeEach(async () => {
     await resetEmulator();
   });
 
-  it("does not overwrite rating aggregates committed while the profile is geocoding", async () => {
+  it("does not overwrite the selected service's rating committed while the profile is geocoding", async () => {
     const provider = await signUpTestUser("Maya Provider");
     const initialForm = new FormData();
     initialForm.set("profile", JSON.stringify(profile));
-    initialForm.set("photo", tinyPngFile("work.png"));
-    const created = await putOwnProfile(
+    initialForm.set("photo:draft-main", tinyPngFile("work.png"));
+    const createdResponse = await putOwnProfile(
       new Request("http://localhost:3000/api/provider/profile", {
         method: "PUT",
         headers: { authorization: provider.headers.authorization },
         body: initialForm,
       }),
     );
-    expect(created.status).toBe(200);
+    expect(createdResponse.status).toBe(200);
+    const created = (
+      (await createdResponse.json()) as { profile: OwnProviderProfile }
+    ).profile;
+    const createdService = created.services[0];
 
     const booker = await signUpTestUser("Alex Booker");
     await seedUserRecord(booker.uid, "Alex Booker");
     const bookingId = await seedBookingRecord({
       providerId: provider.uid,
+      serviceId: createdService.id,
       bookerId: booker.uid,
       date: isoYesterday(),
       status: "confirmed",
@@ -74,7 +86,24 @@ describe("provider profile and review concurrency", () => {
     const updateForm = new FormData();
     updateForm.set(
       "profile",
-      JSON.stringify({ ...profile, serviceTitle: "Gentle home cleaning" }),
+      JSON.stringify({
+        revision: created.revision,
+        displayName: created.displayName,
+        contactEmail: created.contactEmail,
+        serviceAddress: created.serviceLocation.input,
+        services: [
+          {
+            clientKey: createdService.id,
+            id: createdService.id,
+            category: createdService.category,
+            serviceTitle: "Gentle home cleaning",
+            description: createdService.description,
+            priceCents: createdService.priceCents,
+            serviceRadiusKm: createdService.serviceRadiusKm,
+            availability: createdService.availability,
+          },
+        ],
+      }),
     );
     const pendingSave = putOwnProfile(
       new Request("http://localhost:3000/api/provider/profile", {
@@ -97,7 +126,8 @@ describe("provider profile and review concurrency", () => {
       .collection("providers")
       .doc(provider.uid)
       .get();
-    expect(raw.data()).toMatchObject({
+    expect(raw.data()?.services[0]).toMatchObject({
+      id: createdService.id,
       serviceTitle: "Gentle home cleaning",
       ratingSum: 5,
       ratingCount: 1,

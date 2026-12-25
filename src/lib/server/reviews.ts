@@ -68,8 +68,13 @@ export async function createReview(
       throw new ApiError("PROVIDER_NOT_FOUND", 404);
     }
     const provider = providerSnapshot.data() as ProviderRecord;
-    const ratingSum = (provider.ratingSum ?? 0) + input.rating;
-    const ratingCount = (provider.ratingCount ?? 0) + 1;
+    const serviceIndex = provider.services.findIndex(
+      (service) => service.id === booking.serviceId,
+    );
+    const reviewedService =
+      serviceIndex >= 0 ? provider.services[serviceIndex] : null;
+    const ratingSum = (reviewedService?.ratingSum ?? 0) + input.rating;
+    const ratingCount = (reviewedService?.ratingCount ?? 0) + 1;
     const ratingAvg = ratingSum / ratingCount;
     const userData = userSnapshot.data() as
       | { displayName?: string }
@@ -80,6 +85,7 @@ export async function createReview(
     transaction.set(reviewRef, {
       bookingId,
       providerId: booking.providerId,
+      serviceId: booking.serviceId,
       bookerId,
       rating: input.rating,
       comment: input.comment,
@@ -87,11 +93,22 @@ export async function createReview(
       reviewerName,
       createdAt: now,
     });
-    transaction.update(providerRef, {
-      ratingSum,
-      ratingCount,
-      ratingAvg,
-      updatedAt: now,
-    });
+    if (reviewedService) {
+      const nextServices = provider.services.map((service, index) =>
+        index === serviceIndex
+          ? {
+              ...service,
+              ratingSum,
+              ratingCount,
+              ratingAvg,
+              updatedAt: now,
+            }
+          : service,
+      );
+      transaction.update(providerRef, {
+        services: nextServices,
+        updatedAt: now,
+      });
+    }
   });
 }

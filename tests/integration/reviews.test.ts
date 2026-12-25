@@ -42,12 +42,17 @@ function submitReview(
   );
 }
 
-async function providerRatings(uid: string) {
+async function providerRatings(uid: string, serviceId = "svc-main") {
   const snapshot = await getAdminDb().collection("providers").doc(uid).get();
+  const service = (
+    (snapshot.data()?.services as
+      | Array<Record<string, unknown>>
+      | undefined) ?? []
+  ).find((item) => item.id === serviceId);
   return {
-    ratingSum: snapshot.data()?.ratingSum,
-    ratingCount: snapshot.data()?.ratingCount,
-    ratingAvg: snapshot.data()?.ratingAvg,
+    ratingSum: service?.ratingSum,
+    ratingCount: service?.ratingCount,
+    ratingAvg: service?.ratingAvg,
   };
 }
 
@@ -87,6 +92,7 @@ describe("review submission", () => {
     expect(saved.data()).toMatchObject({
       bookingId: firstBooking,
       providerId: provider.uid,
+      serviceId: "svc-main",
       bookerId: firstBooker.uid,
       rating: 5,
       comment: "",
@@ -100,9 +106,14 @@ describe("review submission", () => {
     });
 
     const detail = await getProviderDetail(provider.uid);
-    expect(detail.provider).toMatchObject({ ratingAvg: 5, ratingCount: 1 });
+    expect(detail.provider.services[0]).toMatchObject({
+      serviceId: "svc-main",
+      ratingAvg: 5,
+      ratingCount: 1,
+    });
     expect(detail.reviews).toHaveLength(1);
     expect(detail.reviews[0]).toMatchObject({
+      serviceId: "svc-main",
       rating: 5,
       comment: "",
       photoUrls: [],
@@ -171,6 +182,7 @@ describe("review submission", () => {
 
     const detail = await getProviderDetail(provider.uid);
     expect(detail.reviews[0]).toMatchObject({
+      serviceId: "svc-main",
       rating: 4,
       comment: "Lovely work",
       reviewerName: "Alex Booker",
@@ -184,6 +196,77 @@ describe("review submission", () => {
       ratingCount: 1,
       ratingAvg: 4,
     });
+  });
+
+  it("keeps rating aggregates and review counts isolated per service", async () => {
+    const provider = await signUpTestUser("Maya Provider");
+    await seedProviderRecord(provider.uid, {
+      services: [
+        { id: "svc-main" },
+        {
+          id: "svc-garden",
+          category: "gardening",
+          serviceTitle: "Garden rescue",
+          priceCents: 3500,
+        },
+      ],
+    });
+    const cleaningBooker = await seedBooker("Clean Reviewer");
+    const gardenBooker = await seedBooker("Garden Reviewer");
+    const cleaningBooking = await seedBookingRecord({
+      providerId: provider.uid,
+      serviceId: "svc-main",
+      bookerId: cleaningBooker.uid,
+      date: isoYesterday(),
+      status: "confirmed",
+      withLocks: false,
+    });
+    const gardenBooking = await seedBookingRecord({
+      providerId: provider.uid,
+      serviceId: "svc-garden",
+      bookerId: gardenBooker.uid,
+      date: isoYesterday(),
+      status: "confirmed",
+      withLocks: false,
+    });
+
+    expect(
+      (await submitReview(cleaningBooker, cleaningBooking, { rating: 5 }))
+        .status,
+    ).toBe(201);
+    expect(
+      (await submitReview(gardenBooker, gardenBooking, { rating: 2 })).status,
+    ).toBe(201);
+    expect(await providerRatings(provider.uid, "svc-main")).toEqual({
+      ratingSum: 5,
+      ratingCount: 1,
+      ratingAvg: 5,
+    });
+    expect(await providerRatings(provider.uid, "svc-garden")).toEqual({
+      ratingSum: 2,
+      ratingCount: 1,
+      ratingAvg: 2,
+    });
+
+    const detail = await getProviderDetail(provider.uid);
+    const byId = Object.fromEntries(
+      detail.provider.services.map((service) => [service.serviceId, service]),
+    );
+    expect(byId["svc-main"]).toMatchObject({
+      ratingAvg: 5,
+      ratingCount: 1,
+    });
+    expect(byId["svc-garden"]).toMatchObject({
+      ratingAvg: 2,
+      ratingCount: 1,
+    });
+
+    const reviews = await getAdminDb().collection("reviews").get();
+    const serviceByBooking = Object.fromEntries(
+      reviews.docs.map((doc) => [doc.id, doc.data().serviceId]),
+    );
+    expect(serviceByBooking[cleaningBooking]).toBe("svc-main");
+    expect(serviceByBooking[gardenBooking]).toBe("svc-garden");
   });
 
   it("rejects pending, future, wrong-user, and provider self-review attempts", async () => {

@@ -74,3 +74,32 @@ export async function signUpTestUser(
     },
   };
 }
+
+export async function signInAnonymousTestUser(): Promise<TestUser> {
+  const response = await fetch(
+    `${AUTH_EMULATOR}/identitytoolkit.googleapis.com/v1/accounts:signUp?key=demo-api-key`,
+    {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ returnSecureToken: true }),
+    },
+  );
+  if (!response.ok) {
+    throw new Error(
+      `Could not create emulator anonymous user: ${response.status} ${await response.text()}`,
+    );
+  }
+  const body = (await response.json()) as {
+    localId: string;
+    idToken: string;
+  };
+  return {
+    uid: body.localId,
+    email: "",
+    idToken: body.idToken,
+    headers: {
+      authorization: `Bearer ${body.idToken}`,
+      "content-type": "application/json",
+    },
+  };
+}

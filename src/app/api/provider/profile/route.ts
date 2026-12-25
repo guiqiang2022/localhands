@@ -3,7 +3,10 @@ import {
   MAX_PROFILE_BODY_BYTES,
   validateProviderInput,
 } from "@/lib/domain/validation";
-import { requireUser } from "@/lib/server/auth";
+import {
+  requireNonAnonymousUser,
+  requireUser,
+} from "@/lib/server/auth";
 import { getAdminDb } from "@/lib/server/firebase-admin";
 import { getDefaultGeocoder } from "@/lib/server/geocoder";
 import { ApiError, jsonError } from "@/lib/server/http";
@@ -49,7 +52,7 @@ export async function GET(request: Request) {
 
 export async function PUT(request: Request) {
   try {
-    const actor = await requireUser(request);
+    const actor = await requireNonAnonymousUser(request);
     const form = await readProfileForm(request);
 
     const rawProfile = form.get("profile");

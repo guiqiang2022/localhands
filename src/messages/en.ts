@@ -353,6 +353,7 @@ export const en = {
       "No requests yet. When someone books you, their request and contact details will appear here.",
     status: {
       pending: "Waiting for confirmation",
+      providerPending: "Waiting for your confirmation",
       confirmed: "Confirmed",
       declined: "Declined",
       cancelled: "Cancelled",

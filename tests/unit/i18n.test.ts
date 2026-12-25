@@ -5,6 +5,8 @@ import {
   interpolate,
 } from "@/lib/i18n/format";
 import { resolveLocale } from "@/lib/i18n/resolve-locale";
+import { en } from "@/messages/en";
+import { zh } from "@/messages/zh";
 
 describe("resolveLocale", () => {
   it("uses an explicit valid cookie over the browser language", () => {
@@ -44,5 +46,17 @@ describe("locale formatting helpers", () => {
       "Hi A, 2 left",
     );
     expect(interpolate("Missing {value}", {})).toBe("Missing {value}");
+  });
+});
+
+describe("provider request wording", () => {
+  it("uses your-confirmation and requests language only for the provider view", () => {
+    expect(zh.dashboard.status.pending).toBe("等待提供者确认");
+    expect(zh.dashboard.status.providerPending).toBe("等待你的确认");
+    expect(en.dashboard.status.providerPending).toBe(
+      "Waiting for your confirmation",
+    );
+    expect(zh.dashboard.providerTab).toBe("收到的请求");
+    expect(zh.providerForm.goToBookings).toBe("查看收到的请求");
   });
 });

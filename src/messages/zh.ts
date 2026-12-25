@@ -270,7 +270,7 @@ export const zh: Messages = {
     savedTitle: "你的服务已保存。",
     savedBody: "邻居现在可以在距离范围内找到你的服务。",
     viewListing: "查看我的服务页面",
-    goToBookings: "查看收到的预订",
+    goToBookings: "查看收到的请求",
     errors: {
       invalid: "请检查标出的内容后再试一次。",
       price: "请输入有效的价格，例如 55 或 55.50。",
@@ -295,7 +295,7 @@ export const zh: Messages = {
     loading: "正在加载预订…",
     loadError: "预订加载失败，请再试一次。",
     bookerTab: "我的预订",
-    providerTab: "收到的预订",
+    providerTab: "收到的请求",
     tabCount: "{label}（{count}）",
     bookerEmptyTitle: "还没有预订。",
     bookerEmptyBody: "找一位附近的邻居，选一个上午或下午，就可以开始了。",
@@ -306,6 +306,7 @@ export const zh: Messages = {
     providerNoRequests: "暂时没有预订申请。有人预订后，这里会显示对方的联系信息。",
     status: {
       pending: "等待提供者确认",
+      providerPending: "等待你的确认",
       confirmed: "已确认",
       declined: "已拒绝",
       cancelled: "已取消",

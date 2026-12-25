@@ -34,6 +34,10 @@ export function ProviderBookings({
           booking.period === "morning"
             ? t.common.morning
             : t.common.afternoon;
+        const statusLabel =
+          status === "pending"
+            ? t.dashboard.status.providerPending
+            : t.dashboard.status[status];
         return (
           <li key={booking.id}>
             <article className="booking-card">
@@ -48,7 +52,7 @@ export function ProviderBookings({
                   </p>
                 </div>
                 <span className={`status-badge status-${status}`}>
-                  {t.dashboard.status[status]}
+                  {statusLabel}
                 </span>
               </div>
               <dl className="booking-facts-inline">

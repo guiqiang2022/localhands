@@ -122,5 +122,30 @@ export default function ProviderOnboardingPage() {
     );
   }
 
+  if (user.isAnonymous) {
+    return (
+      <div className="provider-form-page shell">
+        <header className="page-heading">
+          <p className="kicker">{t.nav.offer}</p>
+          <h1>{t.providerForm.pageTitle}</h1>
+          <p className="page-lead">{t.providerForm.pageIntro}</p>
+        </header>
+        <section
+          className="panel sign-in-gate"
+          aria-labelledby="provider-relogin-title"
+        >
+          <h2 id="provider-relogin-title">{t.auth.reloginTitle}</h2>
+          <p>{t.auth.reloginBody}</p>
+          <Link
+            href={`/sign-in?next=${encodeURIComponent("/provider/onboarding")}`}
+            className="btn btn-primary"
+          >
+            {t.auth.reloginCta}
+          </Link>
+        </section>
+      </div>
+    );
+  }
+
   return <ProviderProfileLoader user={user} />;
 }

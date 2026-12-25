@@ -60,7 +60,9 @@ export function SiteHeader() {
     }
   }
 
-  const accountName = user?.displayName || user?.email || "LocalHands";
+  const accountName = user?.isAnonymous
+    ? t.nav.guest
+    : user?.displayName || user?.email || "LocalHands";
 
   return (
     <header className="site-header">

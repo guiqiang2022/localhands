@@ -421,6 +421,9 @@ export function ProviderProfileForm({
           case "PROFILE_CONFLICT":
             message = t.providerForm.errors.profileConflict;
             break;
+          case "RELOGIN_REQUIRED":
+            message = t.auth.reloginBody;
+            break;
           case "ADDRESS_NOT_FOUND":
             message = t.providerForm.errors.addressNotFound;
             setErrors({ serviceAddress: message });

@@ -52,13 +52,20 @@ export function DashboardClient({
     );
   }
 
-  return <SignedInDashboard initialView={initialView} />;
+  return (
+    <SignedInDashboard
+      initialView={initialView}
+      isAnonymous={user.isAnonymous}
+    />
+  );
 }
 
 function SignedInDashboard({
   initialView,
+  isAnonymous,
 }: {
   initialView: DashboardView;
+  isAnonymous: boolean;
 }) {
   const { t } = useI18n();
   const { getIdToken } = useAuth();
@@ -195,6 +202,20 @@ function SignedInDashboard({
       <div aria-busy={loading}>
         {view === "booker" ? (
           <BookerBookings bookings={booked} onChanged={refresh} />
+        ) : isAnonymous ? (
+          <section
+            className="empty-panel panel sign-in-gate"
+            aria-labelledby="dashboard-relogin-title"
+          >
+            <h2 id="dashboard-relogin-title">{t.auth.reloginTitle}</h2>
+            <p>{t.auth.reloginBody}</p>
+            <Link
+              href={`/sign-in?next=${encodeURIComponent("/provider/onboarding")}`}
+              className="btn btn-primary"
+            >
+              {t.auth.reloginCta}
+            </Link>
+          </section>
         ) : isProvider ? (
           <ProviderBookings bookings={received} onChanged={refresh} />
         ) : (

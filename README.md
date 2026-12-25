@@ -9,11 +9,11 @@ LocalHands 是一个中英文双语的邻里服务预订平台：服务提供者
 - 多服务提供者设计：[docs/superpowers/specs/2026-12-25-multi-service-provider-design.md](docs/superpowers/specs/2026-12-25-multi-service-provider-design.md)
 - 预订与评价照片对比设计：[docs/superpowers/specs/2026-12-25-booking-review-photos-design.md](docs/superpowers/specs/2026-12-25-booking-review-photos-design.md)
 
-> 当前生产 App Hosting 后端为 `localhands-1`（GitHub 自动部署）：Google 登录、Firestore/Storage、Google Geocoding 已配置；Apple 登录入口暂时隐藏（等待付费 Apple Developer 账号），Resend 与邮件 Cloud Functions 仍需后续配置。本地测试使用 Firebase Emulator 和 outbox 邮件模式。
+> 当前生产 App Hosting 后端为 `localhands-1`（GitHub 自动部署）：Google 登录、邮箱/密码登录、匿名登录、Firestore/Storage、Google Geocoding 已配置；Apple 登录入口暂时隐藏（等待付费 Apple Developer 账号），Resend 与邮件 Cloud Functions 仍需后续配置。本地测试使用 Firebase Emulator 和 outbox 邮件模式。
 
 ## 已实现的功能
 
-- Google 登录入口（Firebase Auth Web SDK）；Apple 登录 UI 暂时隐藏，代码保留 provider 支持；Firebase Auth 模拟器下额外显示本地邮箱/密码测试登录。
+- 登录入口：Google、邮箱/密码登录与注册、匿名登录（“以访客身份继续”）；Apple 登录 UI 暂时隐藏，代码保留 provider 支持。匿名账号可搜索、预订、查看自己的预订并评价，但不能发布服务；点击发布/提供者入口会提示“请重新登录后发布服务”，服务端 `PUT /api/provider/profile` 也会以 `403 RELOGIN_REQUIRED` 拒绝匿名令牌。
 - 提供者：一个账号发布 1–10 项服务。所有服务共用一个工作起点；每项服务独立设置类别/自定义类别、标题、描述、价格、作品照片、1–100 km 服务半径、工作日/周末可预约时间与评分。
 - 预订者：按地址/邮编、距离与关键词搜索；每条结果是具体服务，同时满足“搜索半径”和该服务的半径，按直线距离升序，显示服务内容、价格、该服务的平均评分与评价数。
 - 可预约日历：月历按所选服务的可预约时间计算，当天至少提前 60 分钟；已被任意服务占用的提供者/日期/时段在所有服务的日历上都会变为不可选。
@@ -96,7 +96,7 @@ npm run dev
 
 ### 4. 本地测试账号
 
-邮箱/密码测试登录只在 `NEXT_PUBLIC_USE_EMULATORS=1` 时出现。可以先通过 Auth Emulator REST 创建一个（PowerShell）：
+邮箱/密码登录表单在所有环境显示。Emulator 下可以先通过 Auth Emulator REST 创建一个测试账号（PowerShell）：
 
 ```powershell
 $body = @{ email = "maya@example.com"; password = "LocalHands-test-123"; returnSecureToken = $true } | ConvertTo-Json
@@ -104,7 +104,7 @@ Invoke-RestMethod -Method Post -ContentType "application/json" -Body $body `
   -Uri "http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:signUp?key=demo-api-key"
 ```
 
-然后在 `/sign-in` 的 “Local test sign in” 区域登录。生产构建里不会渲染这个表单。
+然后在 `/sign-in` 使用邮箱和密码登录，或在页面上直接切换到注册模式创建账号。也可以点击 “Continue as guest / 以访客身份继续” 体验匿名登录。
 
 ### 本地地理编码演示地址
 
@@ -150,7 +150,7 @@ firebase emulators:exec --only auth,firestore,storage --project demo-localhands 
   "npm --prefix web-app run test:integration"
 ```
 
-端到端 Playwright（真实 Next 应用 + Auth/Firestore/Storage/Functions Emulator + outbox；2 个用例覆盖中英文自动切换/手动切换、提供者注册、搜索、日历、预订、双锁冲突、确认、两封邮件、评价与移动端布局）：
+端到端 Playwright（真实 Next 应用 + Auth/Firestore/Storage/Functions Emulator + outbox；4 个用例覆盖中英文自动切换/手动切换、邮箱注册登录、匿名限制与重新登录、提供者注册、搜索、日历、预订、双锁冲突、确认、两封邮件、评价与移动端布局）：
 
 ```powershell
 $env:JAVA_HOME = "C:\LocalHands\.tools\jdk25\jdk-25.0.5.1+2"
@@ -174,14 +174,15 @@ firebase emulators:exec --only auth,firestore,storage,functions --project demo-l
 - multipart 请求在解析前按有界流读取请求体（资料 28 MiB、预订 6 MiB、评价 17 MiB），超限返回 `413 PAYLOAD_TOO_LARGE`；资料保存可包含多项服务的作品图，预订最多一张工作对象照片，评价最多一张成果照片；之后仍逐张检查 5 MB 上限、类型和魔数。一次保存的新增作品图客户端预先限制为合计 ≤25 MiB；更大的合法组合可先保存当前服务，再编辑并分批添加其余服务/照片，服务器仍以 28 MiB 为硬上限。资料保存使用 `revision` 乐观并发和服务器签发的服务 ID，防止覆盖并发编辑或复活已删除的服务。
 - 登录后会把当前 UI 语言写回 `users.locale`；手动切换会同时同步 `users` 与已有的 `providers` 记录，预订创建邮件按提供者当前语言发送，确认邮件按预订者当前语言发送。
 - 登录后的 `next` 跳转只接受同源相对路径，拒绝协议相对 URL、反斜杠与其编码变体，避免开放重定向。
+- 服务端从已验证 ID token 的 `firebase.sign_in_provider === "anonymous"` 识别匿名账号；匿名令牌仍可通过普通 `requireUser` 预订/评价，但 `PUT /api/provider/profile` 使用 `requireNonAnonymousUser` 并在读取上传前返回 `403 RELOGIN_REQUIRED`。
 - 无线上支付、退款、抽成；无管理后台、聊天、身份审核；已确认预订不支持改期/取消。完整范围见设计文档。
 
 ## 启用真实服务（生产上线前）
 
-以下为生产环境配置记录。Firebase 项目、Google 登录、Firestore/Storage 规则、Google Geocoding、App Hosting 已配置；Apple 登录入口暂时隐藏，Resend/邮件函数仍未完成：
+以下为生产环境配置记录。Firebase 项目、Google 登录、邮箱/密码登录、匿名登录、Firestore/Storage 规则、Google Geocoding、App Hosting 已配置；Apple 登录入口暂时隐藏，Resend/邮件函数仍未完成：
 
 1. **Firebase 项目**：`.firebaserc` 指向 `localhands-70f5a`。给项目启用 Blaze 计划（App Hosting 必需）并启用 Authentication。
-2. **登录方式**：在 Firebase Console → Authentication → Sign-in method 启用 Google；给 App Hosting 域名与 `localhost` 加入 Authorized domains。Apple 登录入口暂时不显示，等付费 Apple Developer 账号配置好 Service ID / Team ID / Key ID / 私钥后，再恢复 `sign-in/page.tsx` 中的 Apple 按钮。
+2. **登录方式**：在 Firebase Console → Authentication → Sign-in method 启用 Google、Email/Password、Anonymous；给 App Hosting 域名与 `localhost` 加入 Authorized domains。Apple 登录入口暂时不显示，等付费 Apple Developer 账号配置好 Service ID / Team ID / Key ID / 私钥后，再恢复 `sign-in/page.tsx` 中的 Apple 按钮。
 3. **Web SDK 配置**：把真实 `NEXT_PUBLIC_FIREBASE_*` 写入 App Hosting 环境或 `web-app/.env.local`；`NEXT_PUBLIC_USE_EMULATORS=0`。
 4. **地址 → 坐标**：启用 Google Maps Geocoding API，设置 `GEOCODER_MODE=google`、`GOOGLE_MAPS_API_KEY`（建议限制为该 API），保持 `APP_COUNTRY=CA` 或改成目标国家。
 5. **邮件**：创建 Resend 账号和 API Key；`firebase functions:secrets:set RESEND_API_KEY`。为 Functions 配置 `MAIL_FROM`（已验证的发件域）、`APP_BASE_URL`（真实 https 站点）、`MAIL_MODE=resend`。
@@ -200,6 +201,8 @@ firebase emulators:exec --only auth,firestore,storage,functions --project demo-l
 
 ![LocalHands 首页](docs/screenshots/desktop-home.png)
 
+![Google、邮箱/密码和匿名访客登录入口](docs/screenshots/desktop-sign-in.png)
+
 ![按距离排序的搜索结果及评分](docs/screenshots/desktop-search-rated.png)
 
 ![提供者的多项服务、共享日历与所选服务评价](docs/screenshots/desktop-provider-calendar.png)
@@ -208,7 +211,7 @@ firebase emulators:exec --only auth,firestore,storage,functions --project demo-l
 
 ![完成服务后的 Before / After 评价对比](docs/screenshots/desktop-review-comparison.png)
 
-<img src="docs/screenshots/mobile-home.png" alt="移动端首页" width="260" /> <img src="docs/screenshots/mobile-provider-calendar.png" alt="移动端日历及照片对比" width="260" /> <img src="docs/screenshots/mobile-provider-form.png" alt="移动端多服务工作表单" width="260" /> <img src="docs/screenshots/mobile-dashboard.png" alt="移动端预订与工作对象照片" width="260" />
+<img src="docs/screenshots/mobile-home.png" alt="移动端首页" width="260" /> <img src="docs/screenshots/mobile-sign-in.png" alt="移动端邮箱与匿名登录入口" width="260" /> <img src="docs/screenshots/mobile-provider-calendar.png" alt="移动端日历及照片对比" width="260" /> <img src="docs/screenshots/mobile-provider-form.png" alt="移动端多服务工作表单" width="260" /> <img src="docs/screenshots/mobile-dashboard.png" alt="移动端预订与工作对象照片" width="260" />
 
 ## API 概览
 

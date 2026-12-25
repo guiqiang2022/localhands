@@ -101,6 +101,7 @@ function SignInView() {
     setPending(kind);
     try {
       await action();
+      if (kind === "anonymous") router.replace(next);
     } catch (caught) {
       const code = (caught as { code?: string } | undefined)?.code ?? "";
       if (

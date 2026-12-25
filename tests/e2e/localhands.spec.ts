@@ -22,10 +22,10 @@ test.describe.configure({ mode: "serial" });
 const workSample = readFileSync("tests/fixtures/work-sample.png");
 
 async function devSignIn(page: Page, email: string): Promise<void> {
-  await expect(page.locator("#dev-email")).toBeVisible();
-  await page.locator("#dev-email").fill(email);
-  await page.locator("#dev-password").fill(E2E_PASSWORD);
-  await page.locator('.auth-dev button[type="submit"]').click();
+  await expect(page.locator("#auth-email")).toBeVisible();
+  await page.locator("#auth-email").fill(email);
+  await page.locator("#auth-password").fill(E2E_PASSWORD);
+  await page.locator('.auth-email-form button[type="submit"]').click();
 }
 
 async function noHorizontalOverflow(page: Page): Promise<void> {

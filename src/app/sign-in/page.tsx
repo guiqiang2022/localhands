@@ -10,6 +10,7 @@ import {
 import { useAuth } from "@/components/auth-provider";
 import { useI18n } from "@/components/i18n-provider";
 import { safeNextPath } from "@/lib/safe-next";
+import type { Messages } from "@/messages";
 
 function GoogleMark() {
   return (
@@ -49,13 +50,36 @@ function SignInLoading() {
   );
 }
 
+function emailErrorMessage(code: string, signUp: boolean, t: Messages): string {
+  if (
+    code === "auth/invalid-credential" ||
+    code === "auth/wrong-password" ||
+    code === "auth/user-not-found"
+  ) {
+    return t.auth.invalidCredentials;
+  }
+  if (code === "auth/invalid-email") return t.auth.invalidEmail;
+  if (signUp && code === "auth/email-already-in-use") return t.auth.emailInUse;
+  if (signUp && code === "auth/weak-password") return t.auth.weakPassword;
+  if (code === "auth/too-many-requests") return t.auth.tooManyAttempts;
+  if (
+    code === "auth/operation-not-allowed" ||
+    code === "auth/configuration-not-found"
+  ) {
+    return t.auth.providerNotEnabled;
+  }
+  return t.auth.emailError;
+}
+
 function SignInView() {
   const { t } = useI18n();
   const {
     user,
     loading,
     signInWithGoogle,
-    signInWithDevEmail,
+    signInWithEmail,
+    signUpWithEmail,
+    signInAnonymously,
   } = useAuth();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -63,12 +87,13 @@ function SignInView() {
 
   const [pending, setPending] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [devEmail, setDevEmail] = useState("");
-  const [devPassword, setDevPassword] = useState("");
+  const [mode, setMode] = useState<"signin" | "signup">("signin");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
 
   useEffect(() => {
-    if (!loading && user) router.replace(next);
+    if (!loading && user && !user.isAnonymous) router.replace(next);
   }, [loading, user, next, router]);
 
   async function run(kind: string, action: () => Promise<void>) {
@@ -83,13 +108,15 @@ function SignInView() {
         code === "auth/cancelled-popup-request"
       ) {
         setError(null);
-      } else if (kind === "dev") {
-        setError(t.auth.devError);
+      } else if (kind === "signin" || kind === "signup") {
+        setError(emailErrorMessage(code, kind === "signup", t));
       } else if (
         code === "auth/operation-not-allowed" ||
         code === "auth/configuration-not-found"
       ) {
         setError(t.auth.providerNotEnabled);
+      } else if (kind === "anonymous") {
+        setError(t.auth.anonymousError);
       } else {
         setError(t.auth.error);
       }
@@ -98,18 +125,24 @@ function SignInView() {
     }
   }
 
-  async function handleDevSignIn(event: FormEvent<HTMLFormElement>) {
+  async function handleEmailSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    await run("dev", () => signInWithDevEmail(devEmail.trim(), devPassword));
+    await run(mode, () =>
+      mode === "signup"
+        ? signUpWithEmail(email.trim(), password)
+        : signInWithEmail(email.trim(), password),
+    );
   }
 
-  if (loading || (user && !error)) {
+  if (loading || (user && !user.isAnonymous && !error)) {
     return (
       <div className="shell auth-shell">
         <p role="status">{loading ? t.common.loading : t.auth.redirecting}</p>
       </div>
     );
   }
+
+  const signingUp = mode === "signup";
 
   return (
     <div className="shell auth-shell">
@@ -128,6 +161,12 @@ function SignInView() {
         <p className="auth-card-kicker">LocalHands</p>
         <h1 id="signin-title">{t.auth.title}</h1>
         <p className="auth-lead">{t.auth.intro}</p>
+        {user?.isAnonymous && (
+          <section className="auth-relogin-panel" role="status">
+            <h2>{t.auth.reloginTitle}</h2>
+            <p>{t.auth.reloginBody}</p>
+          </section>
+        )}
         <div className="auth-provider-stack">
           <button
             type="button"
@@ -141,25 +180,20 @@ function SignInView() {
             </span>
           </button>
         </div>
-        {process.env.NEXT_PUBLIC_USE_EMULATORS === "1" && (
-          <>
-            <div
-              className="auth-divider"
-              role="separator"
-              aria-label={t.auth.or}
-            >
-              <span>{t.auth.or}</span>
-            </div>
-            <form className="auth-dev" onSubmit={handleDevSignIn}>
-            <h2>{t.auth.devTitle}</h2>
-            <p>{t.auth.devIntro}</p>
+        <div className="auth-divider" role="separator" aria-label={t.auth.or}>
+          <span>{t.auth.or}</span>
+        </div>
+        <div className="auth-email-block">
+          <h2>{signingUp ? t.auth.signUpTitle : t.auth.emailTitle}</h2>
+          <p>{signingUp ? t.auth.signUpIntro : t.auth.emailIntro}</p>
+          <form className="auth-email-form" onSubmit={handleEmailSubmit}>
             <div className="field">
-              <label className="label" htmlFor="dev-email">
+              <label className="label" htmlFor="auth-email">
                 {t.auth.email}
               </label>
               <input
                 className="input"
-                id="dev-email"
+                id="auth-email"
                 name="email"
                 type="email"
                 autoComplete="username"
@@ -167,24 +201,31 @@ function SignInView() {
                 autoCorrect="off"
                 spellCheck={false}
                 required
-                value={devEmail}
-                onChange={(event) => setDevEmail(event.target.value)}
+                value={email}
+                onChange={(event) => {
+                  setEmail(event.target.value);
+                  setError(null);
+                }}
               />
             </div>
             <div className="field">
-              <label className="label" htmlFor="dev-password">
+              <label className="label" htmlFor="auth-password">
                 {t.auth.password}
               </label>
               <div className="password-row">
                 <input
                   className="input"
-                  id="dev-password"
+                  id="auth-password"
                   name="password"
                   type={showPassword ? "text" : "password"}
-                  autoComplete="current-password"
+                  autoComplete={signingUp ? "new-password" : "current-password"}
+                  minLength={signingUp ? 6 : undefined}
                   required
-                  value={devPassword}
-                  onChange={(event) => setDevPassword(event.target.value)}
+                  value={password}
+                  onChange={(event) => {
+                    setPassword(event.target.value);
+                    setError(null);
+                  }}
                 />
                 <button
                   type="button"
@@ -206,9 +247,42 @@ function SignInView() {
               className="btn btn-secondary"
               disabled={pending !== null}
             >
-              {pending === "dev" ? t.auth.opening : t.auth.devSubmit}
+              {pending === mode
+                ? t.auth.opening
+                : signingUp
+                  ? t.auth.signUpSubmit
+                  : t.auth.emailSubmit}
             </button>
-            </form>
+          </form>
+          <button
+            type="button"
+            className="link-button auth-mode-switch"
+            onClick={() => {
+              setMode((current) => (current === "signup" ? "signin" : "signup"));
+              setError(null);
+            }}
+          >
+            {signingUp ? t.auth.toSignIn : t.auth.toSignUp}
+          </button>
+        </div>
+        {!user?.isAnonymous && (
+          <>
+            <div
+              className="auth-divider"
+              role="separator"
+              aria-label={t.auth.or}
+            >
+              <span>{t.auth.or}</span>
+            </div>
+            <button
+              type="button"
+              className="btn btn-secondary auth-guest-button"
+              onClick={() => void run("anonymous", signInAnonymously)}
+              disabled={pending !== null}
+            >
+              {pending === "anonymous" ? t.auth.opening : t.auth.anonymous}
+            </button>
+            <p className="auth-anonymous-hint">{t.auth.anonymousHint}</p>
           </>
         )}
         {error && (

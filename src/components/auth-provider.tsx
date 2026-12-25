@@ -1,12 +1,15 @@
 "use client";
 
 import {
+  createUserWithEmailAndPassword,
   GoogleAuthProvider,
   OAuthProvider,
   onAuthStateChanged,
+  signInAnonymously as firebaseSignInAnonymously,
   signInWithEmailAndPassword,
   signInWithPopup,
   signOut,
+  updateProfile,
   type User,
 } from "firebase/auth";
 import {
@@ -28,7 +31,9 @@ interface AuthContextValue {
   getIdToken: (forceRefresh?: boolean) => Promise<string>;
   signInWithGoogle: () => Promise<void>;
   signInWithApple: () => Promise<void>;
-  signInWithDevEmail: (email: string, password: string) => Promise<void>;
+  signInWithEmail: (email: string, password: string) => Promise<void>;
+  signUpWithEmail: (email: string, password: string) => Promise<void>;
+  signInAnonymously: () => Promise<void>;
   signOutUser: () => Promise<void>;
 }
 
@@ -76,12 +81,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await signInWithPopup(getFirebaseAuth(), provider);
   }, []);
 
-  const signInWithDevEmail = useCallback(
+  const signInWithEmail = useCallback(
     async (email: string, password: string) => {
       await signInWithEmailAndPassword(getFirebaseAuth(), email, password);
     },
     [],
   );
+
+  const signUpWithEmail = useCallback(
+    async (email: string, password: string) => {
+      const credential = await createUserWithEmailAndPassword(
+        getFirebaseAuth(),
+        email,
+        password,
+      );
+      const displayName = email.split("@")[0]?.trim() || "Neighbour";
+      await updateProfile(credential.user, { displayName });
+      setUser(getFirebaseAuth().currentUser);
+    },
+    [],
+  );
+
+  const signInAnonymously = useCallback(async () => {
+    await firebaseSignInAnonymously(getFirebaseAuth());
+  }, []);
 
   const signOutUser = useCallback(async () => {
     await signOut(getFirebaseAuth());
@@ -94,7 +117,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       getIdToken,
       signInWithGoogle,
       signInWithApple,
-      signInWithDevEmail,
+      signInWithEmail,
+      signUpWithEmail,
+      signInAnonymously,
       signOutUser,
     }),
     [
@@ -103,7 +128,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       getIdToken,
       signInWithGoogle,
       signInWithApple,
-      signInWithDevEmail,
+      signInWithEmail,
+      signUpWithEmail,
+      signInAnonymously,
       signOutUser,
     ],
   );

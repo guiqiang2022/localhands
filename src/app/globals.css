@@ -574,6 +574,27 @@ img {
   color: var(--ink-soft);
 }
 
+.auth-relogin-panel {
+  margin-block-end: 1rem;
+  padding: 0.9rem 1rem;
+  border: 1px solid rgba(140, 97, 0, 0.28);
+  border-inline-start: 4px solid var(--sun);
+  border-radius: 12px;
+  background: var(--sun-soft);
+}
+
+.auth-relogin-panel h2 {
+  margin-block-end: 0.35rem;
+  font-size: 1.15rem;
+  letter-spacing: -0.015em;
+}
+
+.auth-relogin-panel p {
+  color: var(--ink-soft);
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
 .auth-provider-stack {
   display: grid;
   gap: 0.75rem;
@@ -621,22 +642,44 @@ img {
   background: var(--line);
 }
 
-.auth-dev {
-  margin-block-start: 0.5rem;
-  padding-block-start: 1.2rem;
-  border-top: 1px dashed var(--line-strong);
-}
-
-.auth-dev h2 {
+.auth-email-block h2 {
   margin-block-end: 0.35rem;
   font-size: 1.15rem;
   letter-spacing: -0.015em;
 }
 
-.auth-dev > p {
+.auth-email-block > p {
   margin-block-end: 1rem;
   color: var(--muted);
   font-size: 0.86rem;
+}
+
+.auth-email-form {
+  display: grid;
+  gap: 0.1rem;
+}
+
+.auth-email-form .btn {
+  width: 100%;
+  min-height: 48px;
+  margin-block-start: 0.4rem;
+}
+
+.auth-mode-switch {
+  margin-block-start: 0.75rem;
+  font-weight: 650;
+}
+
+.auth-guest-button {
+  width: 100%;
+  min-height: 50px;
+}
+
+.auth-anonymous-hint {
+  margin-block-start: 0.6rem;
+  color: var(--muted);
+  font-size: 0.82rem;
+  line-height: 1.5;
 }
 
 .auth-offline-note {

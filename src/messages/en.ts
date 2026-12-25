@@ -293,7 +293,7 @@ export const en = {
         "This profile changed in another window. Reload the page and try again.",
       maxServices: "You can publish up to {count} services.",
       uploadTooLarge:
-        "The upload is too large. Please choose smaller photos and try again.",
+        "The selected photos are too large for one save (25 MB total). Save your current services, then add the remaining services or smaller photos in another edit.",
     },
   },
   dashboard: {

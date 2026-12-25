@@ -1,5 +1,8 @@
 import { randomUUID } from "node:crypto";
-import { validateProviderInput } from "@/lib/domain/validation";
+import {
+  MAX_PROFILE_BODY_BYTES,
+  validateProviderInput,
+} from "@/lib/domain/validation";
 import { requireUser } from "@/lib/server/auth";
 import { getAdminDb } from "@/lib/server/firebase-admin";
 import { getDefaultGeocoder } from "@/lib/server/geocoder";
@@ -20,8 +23,6 @@ import {
 } from "@/lib/server/storage";
 import { ensureUser } from "@/lib/server/users";
 import type { ImageMimeType } from "@/lib/domain/image";
-
-const MAX_PROFILE_BODY_BYTES = 28 * 1024 * 1024;
 
 interface UploadedPhoto {
   clientKey: string;

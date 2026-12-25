@@ -83,21 +83,21 @@ describe("provider validation", () => {
     });
   });
 
-  it("accepts 1 to 5 unique services and rejects an empty or oversized list", () => {
+  it("accepts 1 to 10 unique services and rejects an empty or oversized list", () => {
     const makeServices = (count: number) =>
       Array.from({ length: count }, (_, index) => ({
         ...service,
         clientKey: `draft-${index}`,
       }));
     expect(
-      validateProviderInput({ ...provider, services: makeServices(5) })
+      validateProviderInput({ ...provider, services: makeServices(10) })
         .services,
-    ).toHaveLength(5);
+    ).toHaveLength(10);
     expect(() =>
       validateProviderInput({ ...provider, services: [] }),
     ).toThrow();
     expect(() =>
-      validateProviderInput({ ...provider, services: makeServices(6) }),
+      validateProviderInput({ ...provider, services: makeServices(11) }),
     ).toThrow();
   });
 

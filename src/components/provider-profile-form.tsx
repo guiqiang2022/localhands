@@ -16,6 +16,7 @@ import {
 } from "@/lib/domain/availability";
 import type { Availability, TimeWindow } from "@/lib/domain/types";
 import {
+  MAX_PROFILE_PHOTO_UPLOAD_BYTES,
   MAX_PROVIDER_SERVICES,
   moneyToCents,
   providerProfileSchema,
@@ -248,7 +249,7 @@ export function ProviderProfileForm({
       photoFile: file,
       previewUrl: file ? rememberPreview(file) : null,
     });
-    clearError(`${clientKey}.photo`);
+    clearError("photos", `${clientKey}.photo`);
   }
 
   function addService() {
@@ -346,6 +347,13 @@ export function ProviderProfileForm({
       serviceAddress: fields.serviceAddress.trim(),
       services: servicePayloads,
     };
+    const totalNewPhotoBytes = services.reduce(
+      (total, service) => total + (service.photoFile?.size ?? 0),
+      0,
+    );
+    if (totalNewPhotoBytes > MAX_PROFILE_PHOTO_UPLOAD_BYTES) {
+      nextErrors.photos = t.providerForm.errors.uploadTooLarge;
+    }
     const parsed = providerProfileSchema.safeParse(payload);
     if (!parsed.success) {
       for (const issue of parsed.error.issues) {
@@ -368,7 +376,9 @@ export function ProviderProfileForm({
 
     if (Object.keys(nextErrors).length > 0) {
       setErrors(nextErrors);
-      setFormError(t.providerForm.errors.invalid);
+      setFormError(
+        nextErrors.photos ?? t.providerForm.errors.invalid,
+      );
       setSubmitting(false);
       focusFirstInvalid();
       return;

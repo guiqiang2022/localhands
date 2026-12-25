@@ -29,7 +29,10 @@ const availabilitySchema = z
 
 const emailSchema = z.string().trim().max(254).pipe(z.email());
 
-export const MAX_PROVIDER_SERVICES = 5;
+export const MAX_PROVIDER_SERVICES = 10;
+export const MAX_PROFILE_BODY_BYTES = 28 * 1024 * 1024;
+// Keep headroom for multipart boundaries and profile fields when saving many photos.
+export const MAX_PROFILE_PHOTO_UPLOAD_BYTES = 25 * 1024 * 1024;
 
 const serviceProfileSchema = z
   .object({

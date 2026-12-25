@@ -57,7 +57,7 @@ describe("readFormDataBounded", () => {
     expect(bodyAccessed).toBe(false);
   });
 
-  it("fits five services each with a maximum-size photo inside the 28 MiB profile budget", async () => {
+  it("accepts five maximum-size photos inside the 28 MiB profile budget", async () => {
     const maxPhotoBytes = 5 * 1024 * 1024;
     const form = new FormData();
     form.set(
@@ -91,5 +91,31 @@ describe("readFormDataBounded", () => {
       const file = parsed.get(`photo:draft-${index}`) as File;
       expect(file.size).toBe(maxPhotoBytes);
     }
+  });
+
+  it("rejects six maximum-size photos as over the 28 MiB profile budget", async () => {
+    const maxPhotoBytes = 5 * 1024 * 1024;
+    const form = new FormData();
+    for (let index = 0; index < 6; index += 1) {
+      form.append(
+        `photo:draft-${index}`,
+        new File(
+          [new Uint8Array(maxPhotoBytes)],
+          `photo-${index}.png`,
+          { type: "image/png" },
+        ),
+      );
+    }
+    const request = new Request("http://localhost/form", {
+      method: "POST",
+      body: form,
+    });
+    await expect(
+      readFormDataBounded(request, 28 * 1024 * 1024, "photo"),
+    ).rejects.toMatchObject({
+      code: "PAYLOAD_TOO_LARGE",
+      status: 413,
+      field: "photo",
+    });
   });
 });

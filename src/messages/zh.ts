@@ -254,7 +254,8 @@ export const zh: Messages = {
       generic: "服务资料没有保存成功，请再试一次。",
       profileConflict: "你的资料已在另一个窗口更新，请刷新页面后再试。",
       maxServices: "最多可以发布 {count} 项服务。",
-      uploadTooLarge: "上传内容过大，请换小一些的照片后再试。",
+      uploadTooLarge:
+        "本次保存选择的照片合计超过 25 MB。请先保存现有服务，再编辑添加其余服务或换小一些的照片。",
     },
   },
   dashboard: {

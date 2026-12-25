@@ -2,7 +2,7 @@ import { searchProviders, type SearchResult } from "@/lib/domain/search";
 import { getAdminDb } from "./firebase-admin";
 import { getDefaultGeocoder } from "./geocoder";
 import { ApiError } from "./http";
-import { toSearchCandidate, type ProviderRecord } from "./providers";
+import { toSearchCandidates, type ProviderRecord } from "./providers";
 
 export interface SearchResponse {
   origin: {
@@ -32,8 +32,8 @@ export async function searchNearby(
   }
 
   const snapshot = await getAdminDb().collection("providers").get();
-  const candidates = snapshot.docs.map((doc) =>
-    toSearchCandidate(doc.data() as ProviderRecord),
+  const candidates = snapshot.docs.flatMap((doc) =>
+    toSearchCandidates(doc.data() as ProviderRecord),
   );
   const results = searchProviders(
     candidates,

@@ -3,7 +3,7 @@ import { DateTime } from "luxon";
 import { getAdminDb } from "@/lib/server/firebase-admin";
 import { bookerLockId, slotLockId } from "@/lib/server/ids";
 import type { BookingRecord } from "@/lib/server/bookings";
-import type { ProviderRecord } from "@/lib/server/providers";
+import type { ProviderRecord, ServiceRecord } from "@/lib/server/providers";
 import type { BookingStatus, Period, TimeWindow } from "@/lib/domain/types";
 
 export const TORONTO = "America/Toronto";
@@ -20,13 +20,12 @@ export function isoYesterday(): string {
 
 export async function seedProviderRecord(
   uid: string,
-  overrides: Partial<ProviderRecord> = {},
+  overrides: Partial<Omit<ProviderRecord, "services">> & {
+    services?: Array<Partial<ServiceRecord> & { id: string }>;
+  } = {},
 ): Promise<ProviderRecord> {
-  const data: ProviderRecord = {
-    uid,
-    displayName: "Maya Rivera",
-    contactEmail: `${uid}@example.com`,
-    locale: "en",
+  const defaultService: ServiceRecord = {
+    id: "svc-main",
     category: "cleaning",
     serviceTitle: "Home cleaning",
     description: "A careful clean for busy neighbours.",
@@ -34,13 +33,6 @@ export async function seedProviderRecord(
     currency: "CAD",
     workPhotoPath: `providers/${uid}/work/photo.png`,
     workPhotoContentType: "image/png",
-    serviceLocation: {
-      input: "123 King St W, Toronto, ON",
-      formattedAddress: "123 King St W, Toronto, ON, Canada",
-      lat: 43.6487,
-      lng: -79.3832,
-    },
-    locationPrecision: "ROOFTOP",
     serviceRadiusKm: 15,
     availability: {
       weekday: { enabled: true, start: "09:00", end: "17:00" },
@@ -51,7 +43,31 @@ export async function seedProviderRecord(
     ratingAvg: 0,
     createdAt: new Date("2026-12-01T12:00:00Z"),
     updatedAt: new Date("2026-12-01T12:00:00Z"),
-    ...overrides,
+  };
+  const { services: serviceOverrides, ...sharedOverrides } = overrides;
+  const data: ProviderRecord = {
+    uid,
+    displayName: "Maya Rivera",
+    contactEmail: `${uid}@example.com`,
+    locale: "en",
+    serviceLocation: {
+      input: "123 King St W, Toronto, ON",
+      formattedAddress: "123 King St W, Toronto, ON, Canada",
+      lat: 43.6487,
+      lng: -79.3832,
+    },
+    locationPrecision: "ROOFTOP",
+    services: serviceOverrides
+      ? serviceOverrides.map((service, index) => ({
+          ...defaultService,
+          ...service,
+          id: service.id || `svc-${index + 1}`,
+        }))
+      : [defaultService],
+    revision: 1,
+    createdAt: new Date("2026-12-01T12:00:00Z"),
+    updatedAt: new Date("2026-12-01T12:00:00Z"),
+    ...sharedOverrides,
   };
   await getAdminDb().collection("providers").doc(uid).set(data);
   return data;
@@ -75,6 +91,7 @@ export async function seedUserRecord(
 export async function seedBookingRecord(options: {
   id?: string;
   providerId: string;
+  serviceId?: string;
   bookerId: string;
   date: string;
   period?: Period;
@@ -87,6 +104,7 @@ export async function seedBookingRecord(options: {
   const period = options.period ?? "morning";
   const data: BookingRecord = {
     providerId: options.providerId,
+    serviceId: options.serviceId ?? "svc-main",
     bookerId: options.bookerId,
     serviceSnapshot: {
       title: "Home cleaning",

@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { validateProviderInput } from "@/lib/domain/validation";
 import { requireUser } from "@/lib/server/auth";
 import { getAdminDb } from "@/lib/server/firebase-admin";
@@ -9,6 +10,7 @@ import {
   getOwnProvider,
   getProviderRecord,
   type ProviderRecord,
+  type ServiceRecord,
 } from "@/lib/server/providers";
 import {
   deleteImage,
@@ -18,6 +20,14 @@ import {
 } from "@/lib/server/storage";
 import { ensureUser } from "@/lib/server/users";
 import type { ImageMimeType } from "@/lib/domain/image";
+
+const MAX_PROFILE_BODY_BYTES = 28 * 1024 * 1024;
+
+interface UploadedPhoto {
+  clientKey: string;
+  path: string;
+  contentType: ImageMimeType;
+}
 
 function looksLikeFile(value: FormDataEntryValue | null): value is File {
   return (
@@ -39,7 +49,7 @@ export async function GET(request: Request) {
 export async function PUT(request: Request) {
   try {
     const actor = await requireUser(request);
-    const form = await readFormDataBounded(request, 6 * 1024 * 1024, "photo");
+    const form = await readProfileForm(request);
 
     const rawProfile = form.get("profile");
     if (typeof rawProfile !== "string") {
@@ -53,11 +63,50 @@ export async function PUT(request: Request) {
     }
     const input = validateProviderInput(parsedProfile);
 
-    const rawPhoto = form.get("photo");
-    const photo = looksLikeFile(rawPhoto) ? rawPhoto : null;
-    const existing = await getProviderRecord(actor.uid);
-    if (!existing && !photo) {
-      throw new ApiError("PHOTO_REQUIRED", 400, "photo");
+    const photoByClientKey = new Map<string, File>();
+    for (const [key, value] of form.entries()) {
+      if (!key.startsWith("photo:")) continue;
+      const clientKey = key.slice("photo:".length);
+      if (
+        !clientKey ||
+        photoByClientKey.has(clientKey) ||
+        !looksLikeFile(value)
+      ) {
+        throw new ApiError("INVALID_INPUT", 400, "photo");
+      }
+      photoByClientKey.set(clientKey, value);
+    }
+    const clientKeys = new Set(input.services.map((service) => service.clientKey));
+    for (const clientKey of photoByClientKey.keys()) {
+      if (!clientKeys.has(clientKey)) {
+        throw new ApiError("INVALID_INPUT", 400, "photo");
+      }
+    }
+
+    const existingBefore = await getProviderRecord(actor.uid);
+    if (existingBefore) {
+      if (
+        input.revision === null ||
+        input.revision !== existingBefore.revision
+      ) {
+        throw new ApiError("PROFILE_CONFLICT", 409);
+      }
+    } else if (input.revision !== null) {
+      throw new ApiError("PROFILE_CONFLICT", 409);
+    }
+    const existingById = new Map(
+      (existingBefore?.services ?? []).map((service) => [service.id, service]),
+    );
+    for (const service of input.services) {
+      if (service.id && !existingById.has(service.id)) {
+        throw new ApiError("PROFILE_CONFLICT", 409);
+      }
+      const existingService = service.id
+        ? existingById.get(service.id)
+        : undefined;
+      if (!photoByClientKey.has(service.clientKey) && !existingService) {
+        throw new ApiError("PHOTO_REQUIRED", 400, "photo");
+      }
     }
 
     const geocoder = getDefaultGeocoder();
@@ -65,75 +114,142 @@ export async function PUT(request: Request) {
     if (!location) {
       throw new ApiError("ADDRESS_NOT_FOUND", 400, "serviceAddress");
     }
-
     const user = await ensureUser(actor);
-    let newPhotoPath: string | null = null;
-    let newPhotoType: ImageMimeType | null = null;
-    if (photo) {
-      const bytes = new Uint8Array(await photo.arrayBuffer());
-      newPhotoType = validateImageBytes(bytes, photo.type, "photo");
-      newPhotoPath = providerWorkPath(actor.uid, newPhotoType);
-      await saveImage(newPhotoPath, bytes, newPhotoType);
-    }
 
-    const { customCategory, serviceAddress, ...core } = input;
-    const providerRef = getAdminDb().collection("providers").doc(actor.uid);
-    let previousPhotoPath: string | null = null;
+    const uploaded: UploadedPhoto[] = [];
     try {
-      previousPhotoPath = await getAdminDb().runTransaction(
+      for (const service of input.services) {
+        const photo = photoByClientKey.get(service.clientKey);
+        if (!photo) continue;
+        const bytes = new Uint8Array(await photo.arrayBuffer());
+        const contentType = validateImageBytes(bytes, photo.type, "photo");
+        const path = providerWorkPath(actor.uid, contentType);
+        await saveImage(path, bytes, contentType);
+        uploaded.push({ clientKey: service.clientKey, path, contentType });
+      }
+    } catch (error) {
+      await cleanupImages(uploaded);
+      throw error;
+    }
+    const uploadedByKey = new Map(
+      uploaded.map((photo) => [photo.clientKey, photo]),
+    );
+
+    const providerRef = getAdminDb().collection("providers").doc(actor.uid);
+    let oldPathsToDelete: string[] = [];
+    try {
+      oldPathsToDelete = await getAdminDb().runTransaction(
         async (transaction) => {
           const currentSnapshot = await transaction.get(providerRef);
           const current = currentSnapshot.exists
             ? (currentSnapshot.data() as ProviderRecord)
             : null;
-          if (!current && !newPhotoPath) {
-            throw new ApiError("PHOTO_REQUIRED", 400, "photo");
+          if (current) {
+            if (
+              input.revision === null ||
+              input.revision !== current.revision
+            ) {
+              throw new ApiError("PROFILE_CONFLICT", 409);
+            }
+          } else if (input.revision !== null) {
+            throw new ApiError("PROFILE_CONFLICT", 409);
+          }
+
+          const currentById = new Map(
+            (current?.services ?? []).map((service) => [service.id, service]),
+          );
+          for (const service of input.services) {
+            if (service.id && !currentById.has(service.id)) {
+              throw new ApiError("PROFILE_CONFLICT", 409);
+            }
           }
 
           const now = new Date();
+          const nextServices: ServiceRecord[] = input.services.map(
+            (service) => {
+              const currentService = service.id
+                ? currentById.get(service.id)
+                : undefined;
+              const newPhoto = uploadedByKey.get(service.clientKey);
+              const workPhotoPath =
+                newPhoto?.path ?? currentService?.workPhotoPath;
+              const workPhotoContentType =
+                newPhoto?.contentType ?? currentService?.workPhotoContentType;
+              if (!workPhotoPath || !workPhotoContentType) {
+                throw new ApiError("PHOTO_REQUIRED", 400, "photo");
+              }
+              return {
+                id: currentService?.id ?? randomUUID(),
+                category: service.category,
+                ...(service.category === "other" && service.customCategory
+                  ? { customCategory: service.customCategory }
+                  : {}),
+                serviceTitle: service.serviceTitle,
+                description: service.description,
+                priceCents: service.priceCents,
+                currency: currentService?.currency ?? DEFAULT_CURRENCY,
+                workPhotoPath,
+                workPhotoContentType,
+                serviceRadiusKm: service.serviceRadiusKm,
+                availability: service.availability,
+                ratingSum: currentService?.ratingSum ?? 0,
+                ratingCount: currentService?.ratingCount ?? 0,
+                ratingAvg: currentService?.ratingAvg ?? 0,
+                createdAt: currentService?.createdAt ?? now,
+                updatedAt: now,
+              };
+            },
+          );
+
           const document: ProviderRecord = {
-            ...core,
             uid: actor.uid,
+            displayName: input.displayName,
+            contactEmail: input.contactEmail,
             locale: current?.locale ?? user.locale,
-            ...(input.category === "other" && customCategory
-              ? { customCategory }
-              : {}),
-            currency: DEFAULT_CURRENCY,
-            workPhotoPath: newPhotoPath ?? current!.workPhotoPath,
-            workPhotoContentType:
-              newPhotoType ?? current!.workPhotoContentType,
             serviceLocation: {
-              input: serviceAddress,
+              input: input.serviceAddress,
               formattedAddress: location.formattedAddress,
               lat: location.lat,
               lng: location.lng,
             },
             locationPrecision: location.precision,
-            ratingSum: current?.ratingSum ?? 0,
-            ratingCount: current?.ratingCount ?? 0,
-            ratingAvg: current?.ratingAvg ?? 0,
+            services: nextServices,
+            revision: (current?.revision ?? 0) + 1,
             createdAt: current?.createdAt ?? now,
             updatedAt: now,
           };
           transaction.set(providerRef, document);
-          return newPhotoPath ? (current?.workPhotoPath ?? null) : null;
+
+          const keptPaths = new Set(
+            nextServices.map((service) => service.workPhotoPath),
+          );
+          return (current?.services ?? [])
+            .map((service) => service.workPhotoPath)
+            .filter((path) => !keptPaths.has(path));
         },
       );
     } catch (error) {
-      if (newPhotoPath) await deleteImage(newPhotoPath).catch(() => undefined);
+      await cleanupImages(uploaded);
       throw error;
     }
 
-    if (
-      newPhotoPath &&
-      previousPhotoPath &&
-      previousPhotoPath !== newPhotoPath
-    ) {
-      await deleteImage(previousPhotoPath).catch(() => undefined);
-    }
-
+    await Promise.all(
+      oldPathsToDelete.map((path) =>
+        deleteImage(path).catch(() => undefined),
+      ),
+    );
     return Response.json({ profile: await getOwnProvider(actor.uid) });
   } catch (error) {
     return jsonError(error);
   }
+}
+
+function readProfileForm(request: Request): Promise<FormData> {
+  return readFormDataBounded(request, MAX_PROFILE_BODY_BYTES, "photo");
+}
+
+async function cleanupImages(photos: UploadedPhoto[]): Promise<void> {
+  await Promise.all(
+    photos.map((photo) => deleteImage(photo.path).catch(() => undefined)),
+  );
 }

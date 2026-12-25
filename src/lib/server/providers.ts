@@ -2,7 +2,7 @@ import { haversineKm } from "@/lib/domain/geo";
 import type { ImageMimeType } from "@/lib/domain/image";
 import type { CategoryId } from "@/lib/domain/categories";
 import type {
-  PublicProvider,
+  PublicService,
   SearchCandidate,
 } from "@/lib/domain/search";
 import type {
@@ -26,11 +26,8 @@ export interface ProviderLocation {
   lng: number;
 }
 
-export interface ProviderRecord {
-  uid: string;
-  displayName: string;
-  contactEmail: string;
-  locale: Locale;
+export interface ServiceRecord {
+  id: string;
   category: CategoryId;
   customCategory?: string;
   serviceTitle: string;
@@ -39,8 +36,6 @@ export interface ProviderRecord {
   currency: string;
   workPhotoPath: string;
   workPhotoContentType: ImageMimeType;
-  serviceLocation: ProviderLocation;
-  locationPrecision: GeocodePrecision;
   serviceRadiusKm: number;
   availability: Availability;
   ratingSum: number;
@@ -50,25 +45,56 @@ export interface ProviderRecord {
   updatedAt: unknown;
 }
 
-export interface OwnProviderProfile extends PublicProvider {
+export interface ProviderRecord {
+  uid: string;
+  displayName: string;
   contactEmail: string;
   locale: Locale;
-  ratingSum: number;
-  workPhotoPath: string;
-  workPhotoContentType: ImageMimeType;
   serviceLocation: ProviderLocation;
   locationPrecision: GeocodePrecision;
-  availability: Availability;
+  services: ServiceRecord[];
+  revision: number;
+  createdAt: unknown;
+  updatedAt: unknown;
+}
+
+export interface OwnProviderService
+  extends Omit<ServiceRecord, "createdAt" | "updatedAt"> {
+  workPhotoUrl: string;
+  createdAt: string | null;
+  updatedAt: string | null;
+}
+
+export interface OwnProviderProfile {
+  uid: string;
+  displayName: string;
+  contactEmail: string;
+  locale: Locale;
+  revision: number;
+  serviceLocation: ProviderLocation;
+  locationPrecision: GeocodePrecision;
+  services: OwnProviderService[];
   createdAt: string | null;
   updatedAt: string | null;
 }
 
 export interface ReviewView {
+  serviceId: string;
   rating: number;
   comment: string;
   photoUrls: string[];
   reviewerName: string;
   createdAt: string | null;
+}
+
+export interface ProviderDetail {
+  provider: {
+    uid: string;
+    displayName: string;
+    services: PublicService[];
+    distanceKm?: number;
+  };
+  reviews: ReviewView[];
 }
 
 function isoDate(value: unknown): string | null {
@@ -85,46 +111,69 @@ function isoDate(value: unknown): string | null {
   return null;
 }
 
-export function publicProvider(record: ProviderRecord): PublicProvider {
+export function publicService(
+  record: ProviderRecord,
+  service: ServiceRecord,
+): PublicService {
   return {
-    uid: record.uid,
+    providerId: record.uid,
+    serviceId: service.id,
     displayName: record.displayName,
-    category: record.category,
-    ...(record.customCategory
-      ? { customCategory: record.customCategory }
+    category: service.category,
+    ...(service.customCategory
+      ? { customCategory: service.customCategory }
       : {}),
-    serviceTitle: record.serviceTitle,
-    description: record.description,
-    priceCents: record.priceCents,
-    currency: record.currency,
-    workPhotoUrl: imageUrlForPath(record.workPhotoPath),
-    serviceRadiusKm: record.serviceRadiusKm,
-    ratingAvg: record.ratingAvg ?? 0,
-    ratingCount: record.ratingCount ?? 0,
+    serviceTitle: service.serviceTitle,
+    description: service.description,
+    priceCents: service.priceCents,
+    currency: service.currency,
+    workPhotoUrl: imageUrlForPath(service.workPhotoPath),
+    serviceRadiusKm: service.serviceRadiusKm,
+    ratingAvg: service.ratingAvg ?? 0,
+    ratingCount: service.ratingCount ?? 0,
   };
 }
 
-export function toSearchCandidate(record: ProviderRecord): SearchCandidate {
-  return {
-    ...publicProvider(record),
+export function toSearchCandidates(record: ProviderRecord): SearchCandidate[] {
+  return record.services.map((service) => ({
+    ...publicService(record, service),
     location: {
       lat: record.serviceLocation.lat,
       lng: record.serviceLocation.lng,
     },
-  };
+  }));
 }
 
 function ownProviderProfile(record: ProviderRecord): OwnProviderProfile {
   return {
-    ...publicProvider(record),
+    uid: record.uid,
+    displayName: record.displayName,
     contactEmail: record.contactEmail,
     locale: record.locale,
-    ratingSum: record.ratingSum ?? 0,
-    workPhotoPath: record.workPhotoPath,
-    workPhotoContentType: record.workPhotoContentType,
+    revision: record.revision,
     serviceLocation: record.serviceLocation,
     locationPrecision: record.locationPrecision,
-    availability: record.availability,
+    services: record.services.map((service) => ({
+      id: service.id,
+      category: service.category,
+      ...(service.customCategory
+        ? { customCategory: service.customCategory }
+        : {}),
+      serviceTitle: service.serviceTitle,
+      description: service.description,
+      priceCents: service.priceCents,
+      currency: service.currency,
+      workPhotoUrl: imageUrlForPath(service.workPhotoPath),
+      workPhotoPath: service.workPhotoPath,
+      workPhotoContentType: service.workPhotoContentType,
+      serviceRadiusKm: service.serviceRadiusKm,
+      availability: service.availability,
+      ratingSum: service.ratingSum ?? 0,
+      ratingCount: service.ratingCount ?? 0,
+      ratingAvg: service.ratingAvg ?? 0,
+      createdAt: isoDate(service.createdAt),
+      updatedAt: isoDate(service.updatedAt),
+    })),
     createdAt: isoDate(record.createdAt),
     updatedAt: isoDate(record.updatedAt),
   };
@@ -153,6 +202,7 @@ function toReviewView(data: Record<string, unknown>): ReviewView {
     ? data.photoPaths.filter((value): value is string => typeof value === "string")
     : [];
   return {
+    serviceId: typeof data.serviceId === "string" ? data.serviceId : "",
     rating: Number(data.rating),
     comment: typeof data.comment === "string" ? data.comment : "",
     photoUrls: photoPaths.map(imageUrlForPath),
@@ -165,15 +215,15 @@ function toReviewView(data: Record<string, unknown>): ReviewView {
 export async function getProviderDetail(
   uid: string,
   originAddress?: string,
-): Promise<{
-  provider: PublicProvider & { distanceKm?: number };
-  reviews: ReviewView[];
-}> {
+): Promise<ProviderDetail> {
   const record = await getProviderRecord(uid);
   if (!record) throw new ApiError("PROVIDER_NOT_FOUND", 404);
 
-  const provider: PublicProvider & { distanceKm?: number } =
-    publicProvider(record);
+  const provider: ProviderDetail["provider"] = {
+    uid: record.uid,
+    displayName: record.displayName,
+    services: record.services.map((service) => publicService(record, service)),
+  };
   if (originAddress) {
     const geocoder = getDefaultGeocoder();
     const origin = await geocoder.geocode(originAddress);

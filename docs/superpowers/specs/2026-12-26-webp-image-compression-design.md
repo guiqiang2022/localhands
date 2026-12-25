@@ -73,3 +73,15 @@ export async function compressImageForStorage(
   - 新增大输入（例如接近 5 MiB 的复杂图）在 provider 或 booking 上传后实际 Storage 对象大小 ≤1 MiB（可用 sharp 生成噪声图，避免测试过慢可放在单元层为主、集成用一个噪声图）。
 - E2E：原有上传仍成功；断言新存储路径 `.webp`/类型 `image/webp`（而非 png）；页面预览/Before-After 图片 `naturalWidth>0` 不回归；移动端不溢出。
 - 运行 typecheck、lint、unit、Emulator integration、build、E2E；fresh-context 审查后合并 main、推送触发 App Hosting rollout，线上 smoke 验证登录/页面/API 仍 200；不主动修改现有生产数据。
+
+## 审查修正：显式解码像素预算与单次解码
+
+代码审查发现：≤5 MiB 高度可压缩的空色 PNG/WebP 可能拥有数亿像素，即使文件很小也会让 sharp 解码出巨大内存栅格；仅靠 sharp 默认像素上限（约 2.68 亿）加上写入 512 MiB 实例的并发请求仍可能造成内存压力。另，首版循环每次质量尝试都重新从原文件解码，并可能在原图长边小于 2048 时重复执行无缩放尝试。
+
+实现修正：
+
+- 新增 `MAX_INPUT_PIXELS = 40_000_000`，传给 sharp 的 `limitInputPixels` 并启用 `sequentialRead: true`。超过 4000 万像素的输入在解码阶段被拒绝为 `INVALID_IMAGE`（带原 field），不会编码或写入 Storage。
+- 界面提示与 README 明确原始文件要求：≤5 MB 且不超过 4000 万像素。
+- sharp 只从原始上传文件解码/自动旋转/缩放到最长边 2048 一次，得到内存 raw 图像；同一尺寸的质量档和后续缩小尺寸都复用该 raw 数据，不再反复解码原始压缩文件。
+- 尺寸回退从实际解码后的最长边开始（不放大、不重复无意义的 2048/1536 尝试），每次取 `max(64, floor(current * 0.75))` 直到输出 ≤1 MiB。
+- 新增回归：1280×960 高噪声 RGBA PNG（约 4.9 MB）必须走尺寸回退并输出 ≤1 MiB WebP（保留 alpha）；8000×6000 纯色 PNG（文件很小但 4800 万像素）必须以 `INVALID_IMAGE` 拒绝。

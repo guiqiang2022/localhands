@@ -4,7 +4,7 @@ import {
   MAX_STORED_IMAGE_BYTES,
   compressImageForStorage,
 } from "@/lib/server/image-processing";
-import { noisyJpeg } from "../fixtures/noisy-jpeg";
+import { noisyJpeg, noisyPng } from "../fixtures/noisy-jpeg";
 
 describe("compressImageForStorage", () => {
   it("auto-rotates a JPEG, removes EXIF, and stores it as WebP", async () => {
@@ -105,6 +105,47 @@ describe("compressImageForStorage", () => {
     expect(Math.max(after.width ?? 0, after.height ?? 0)).toBeLessThanOrEqual(
       2048,
     );
+  });
+
+  it(
+    "reduces the dimensions of a noisy RGBA PNG that is still over 1 MiB after quality attempts",
+    async () => {
+      const original = await noisyPng();
+      expect(original.length).toBeLessThanOrEqual(5 * 1024 * 1024);
+      const result = await compressImageForStorage(
+        original,
+        "image/png",
+        "photos",
+      );
+      const after = await sharp(result.bytes).metadata();
+      expect(result.contentType).toBe("image/webp");
+      expect(after.format).toBe("webp");
+      expect(after.hasAlpha).toBe(true);
+      expect(result.bytes.length).toBeLessThanOrEqual(MAX_STORED_IMAGE_BYTES);
+      expect(after.width).toBeLessThan(1280);
+    },
+    20_000,
+  );
+
+  it("rejects an otherwise small file whose decoded dimensions exceed the pixel budget", async () => {
+    const huge = await sharp({
+      create: {
+        width: 8000,
+        height: 6000,
+        channels: 3,
+        background: { r: 250, g: 250, b: 250 },
+      },
+    })
+      .png({ compressionLevel: 9 })
+      .toBuffer();
+    expect(huge.length).toBeLessThanOrEqual(5 * 1024 * 1024);
+    await expect(
+      compressImageForStorage(huge, "image/png", "photo"),
+    ).rejects.toMatchObject({
+      code: "INVALID_IMAGE",
+      status: 400,
+      field: "photo",
+    });
   });
 
   it("rejects a mismatched declared type, undecodable bytes, and oversized input", async () => {

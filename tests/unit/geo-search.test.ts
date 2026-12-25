@@ -7,20 +7,21 @@ import type { GeoPoint } from "@/lib/domain/types";
 const origin: GeoPoint = { lat: 0, lng: 0 };
 
 function candidate(
-  uid: string,
+  providerId: string,
   distanceDegrees: number,
   overrides: Partial<Parameters<typeof searchProviders>[0][number]> = {},
 ) {
   return {
-    uid,
-    displayName: `Provider ${uid}`,
+    providerId,
+    serviceId: providerId,
+    displayName: `Provider ${providerId}`,
     category: "cleaning" as const,
     customCategory: undefined,
     serviceTitle: "Home cleaning",
     description: "A careful and friendly home cleaning service.",
     priceCents: 5000,
     currency: "CAD",
-    workPhotoUrl: `/api/images/providers/${uid}/work/photo.png`,
+    workPhotoUrl: `/api/images/providers/${providerId}/work/photo.png`,
     serviceRadiusKm: 20,
     ratingAvg: 4.5,
     ratingCount: 2,
@@ -49,7 +50,7 @@ describe("category labels", () => {
 });
 
 describe("searchProviders", () => {
-  it("requires both the searcher's radius and the provider's service radius", () => {
+  it("requires both the searcher's radius and the service's own radius", () => {
     const nearby = candidate("nearby", 0.01);
     const tooFarForProvider = candidate("small-radius", 0.04, {
       serviceRadiusKm: 2,
@@ -61,7 +62,10 @@ describe("searchProviders", () => {
       origin,
       { radiusKm: 10, query: "" },
     );
-    expect(results.map((result) => result.uid)).toEqual(["nearby", "in-range"]);
+    expect(results.map((result) => result.serviceId)).toEqual([
+      "nearby",
+      "in-range",
+    ]);
     expect(results[0].distanceKm).toBeCloseTo(1.11, 1);
     expect("location" in results[0]).toBe(false);
   });
@@ -94,7 +98,7 @@ describe("searchProviders", () => {
     ).toHaveLength(0);
   });
 
-  it("sorts by distance then rating then uid", () => {
+  it("sorts by distance, then the service's rating, then provider and service IDs", () => {
     const results = searchProviders(
       [
         candidate("low-rated", 0.08, { ratingAvg: 3 }),
@@ -102,17 +106,109 @@ describe("searchProviders", () => {
         candidate("b-tie", 0.08, { ratingAvg: 4 }),
         candidate("a-tie", 0.08, { ratingAvg: 4 }),
         candidate("closest", 0.01, { ratingAvg: 1 }),
+        candidate("same-provider", 0.08, {
+          serviceId: "z-service",
+          ratingAvg: 4,
+        }),
+        candidate("same-provider", 0.08, {
+          serviceId: "a-service",
+          ratingAvg: 4,
+        }),
       ],
       origin,
       { radiusKm: 100, query: "" },
     );
-    expect(results.map((result) => result.uid)).toEqual([
+    expect(results.map((result) => result.serviceId)).toEqual([
       "closest",
       "high-rated",
       "a-tie",
       "b-tie",
+      "a-service",
+      "z-service",
       "low-rated",
     ]);
+  });
+
+  it("returns one search result per matching service with that service's own details", () => {
+    const results = searchProviders(
+      [
+        candidate("maya", 0.05, {
+          serviceId: "maya-cleaning",
+          serviceTitle: "Home cleaning",
+          priceCents: 5500,
+          ratingAvg: 5,
+          ratingCount: 1,
+        }),
+        candidate("maya", 0.05, {
+          serviceId: "maya-garden",
+          category: "gardening",
+          serviceTitle: "Garden rescue",
+          priceCents: 3500,
+          ratingAvg: 3,
+          ratingCount: 2,
+        }),
+      ],
+      origin,
+      { radiusKm: 10, query: "" },
+    );
+
+    expect(
+      results.map((result) => ({
+        providerId: result.providerId,
+        serviceId: result.serviceId,
+        serviceTitle: result.serviceTitle,
+        priceCents: result.priceCents,
+        ratingAvg: result.ratingAvg,
+        ratingCount: result.ratingCount,
+      })),
+    ).toEqual([
+      {
+        providerId: "maya",
+        serviceId: "maya-cleaning",
+        serviceTitle: "Home cleaning",
+        priceCents: 5500,
+        ratingAvg: 5,
+        ratingCount: 1,
+      },
+      {
+        providerId: "maya",
+        serviceId: "maya-garden",
+        serviceTitle: "Garden rescue",
+        priceCents: 3500,
+        ratingAvg: 3,
+        ratingCount: 2,
+      },
+    ]);
+  });
+
+  it("matches keywords against only each service's own title, description, and category", () => {
+    const candidates = [
+      candidate("maya", 0.01, {
+        serviceId: "maya-cleaning",
+        category: "cleaning",
+        serviceTitle: "Quiet home reset",
+        description: "We tidy the kitchen and floors.",
+      }),
+      candidate("maya", 0.01, {
+        serviceId: "maya-garden",
+        category: "gardening",
+        serviceTitle: "Garden rescue",
+        description: "We prune the roses and mow the lawn.",
+      }),
+    ];
+
+    expect(
+      searchProviders(candidates, origin, {
+        radiusKm: 10,
+        query: "GARDEN",
+      }).map((result) => result.serviceId),
+    ).toEqual(["maya-garden"]);
+    expect(
+      searchProviders(candidates, origin, {
+        radiusKm: 10,
+        query: "kitchen",
+      }).map((result) => result.serviceId),
+    ).toEqual(["maya-cleaning"]);
   });
 
   it("matches localized category labels, custom category, title, and description without case", () => {
@@ -142,37 +238,37 @@ describe("searchProviders", () => {
       searchProviders(providers, origin, {
         radiusKm: 10,
         query: "  居家清洁  ",
-      }).map((result) => result.uid),
+      }).map((result) => result.serviceId),
     ).toEqual(["cleaner"]);
     expect(
       searchProviders(providers, origin, {
         radiusKm: 10,
         query: "HOME CLEANING",
-      }).map((result) => result.uid),
+      }).map((result) => result.serviceId),
     ).toContain("cleaner");
     expect(
       searchProviders(providers, origin, {
         radiusKm: 10,
         query: "BIKE TUNING",
-      }).map((result) => result.uid),
+      }).map((result) => result.serviceId),
     ).toEqual(["bike"]);
     expect(
       searchProviders(providers, origin, {
         radiusKm: 10,
         query: "TWO-WHEEL",
-      }).map((result) => result.uid),
+      }).map((result) => result.serviceId),
     ).toEqual(["bike"]);
     expect(
       searchProviders(providers, origin, {
         radiusKm: 10,
         query: "自行车",
-      }).map((result) => result.uid),
+      }).map((result) => result.serviceId),
     ).toEqual(["bike"]);
     expect(
       searchProviders(providers, origin, {
         radiusKm: 10,
         query: "PET CARE",
-      }).map((result) => result.uid),
+      }).map((result) => result.serviceId),
     ).toEqual(["pet"]);
   });
 

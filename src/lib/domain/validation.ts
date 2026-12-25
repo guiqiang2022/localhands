@@ -29,27 +29,62 @@ const availabilitySchema = z
 
 const emailSchema = z.string().trim().max(254).pipe(z.email());
 
-export const providerProfileSchema = z
+export const MAX_PROVIDER_SERVICES = 10;
+
+const serviceProfileSchema = z
   .object({
-    displayName: z.string().trim().min(1).max(60),
-    contactEmail: emailSchema,
+    clientKey: z.string().trim().min(1).max(128),
+    id: z.string().trim().min(1).max(128).optional(),
     category: z.enum(CATEGORY_IDS),
     customCategory: z.string().trim().min(2).max(40).optional(),
     serviceTitle: z.string().trim().min(2).max(80),
     description: z.string().trim().min(10).max(600),
     priceCents: z.number().int().min(1).max(10_000_000),
-    serviceAddress: z.string().trim().min(5).max(200),
     serviceRadiusKm: z.number().int().min(1).max(100),
     availability: availabilitySchema,
   })
   .strict()
-  .superRefine((value, ctx) => {
-    if (value.category === "other" && !value.customCategory) {
+  .superRefine((service, ctx) => {
+    if (service.category === "other" && !service.customCategory) {
       ctx.addIssue({
         code: "custom",
         path: ["customCategory"],
         message: "Describe the custom service category.",
       });
+    }
+  });
+
+export const providerProfileSchema = z
+  .object({
+    revision: z.number().int().min(1).nullable(),
+    displayName: z.string().trim().min(1).max(60),
+    contactEmail: emailSchema,
+    serviceAddress: z.string().trim().min(5).max(200),
+    services: z.array(serviceProfileSchema).min(1).max(MAX_PROVIDER_SERVICES),
+  })
+  .strict()
+  .superRefine((profile, ctx) => {
+    const keys = new Set<string>();
+    const ids = new Set<string>();
+    for (const [index, service] of profile.services.entries()) {
+      if (keys.has(service.clientKey)) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["services", index, "clientKey"],
+          message: "Each service needs a unique client key.",
+        });
+      }
+      keys.add(service.clientKey);
+      if (service.id) {
+        if (ids.has(service.id)) {
+          ctx.addIssue({
+            code: "custom",
+            path: ["services", index, "id"],
+            message: "Each existing service may appear only once.",
+          });
+        }
+        ids.add(service.id);
+      }
     }
   });
 
@@ -64,6 +99,7 @@ function isCalendarDate(value: string): boolean {
 export const bookingCreateSchema = z
   .object({
     providerId: z.string().trim().min(1).max(128),
+    serviceId: z.string().trim().min(1).max(128),
     date: z
       .string()
       .refine(isCalendarDate, "Choose a valid calendar date."),

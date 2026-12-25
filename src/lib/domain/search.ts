@@ -2,8 +2,9 @@ import { categoryLabel, type CategoryId } from "./categories";
 import { haversineKm } from "./geo";
 import type { GeoPoint } from "./types";
 
-export interface SearchCandidate {
-  uid: string;
+export interface PublicService {
+  providerId: string;
+  serviceId: string;
   displayName: string;
   category: CategoryId;
   customCategory?: string | null;
@@ -15,12 +16,13 @@ export interface SearchCandidate {
   serviceRadiusKm: number;
   ratingAvg: number;
   ratingCount: number;
+}
+
+export interface SearchCandidate extends PublicService {
   location: GeoPoint;
 }
 
-export type PublicProvider = Omit<SearchCandidate, "location">;
-
-export interface SearchResult extends PublicProvider {
+export interface SearchResult extends PublicService {
   distanceKm: number;
 }
 
@@ -30,26 +32,26 @@ export interface SearchOptions {
 }
 
 export function searchProviders(
-  providers: readonly SearchCandidate[],
+  candidates: readonly SearchCandidate[],
   origin: GeoPoint,
   options: SearchOptions,
 ): SearchResult[] {
   const query = options.query.trim().toLocaleLowerCase();
   const matches: SearchResult[] = [];
 
-  for (const provider of providers) {
-    const distanceKm = haversineKm(origin, provider.location);
+  for (const candidate of candidates) {
+    const distanceKm = haversineKm(origin, candidate.location);
     if (distanceKm > options.radiusKm) continue;
-    if (distanceKm > provider.serviceRadiusKm) continue;
+    if (distanceKm > candidate.serviceRadiusKm) continue;
 
     if (query) {
       const haystack = [
-        provider.category,
-        categoryLabel("en", provider.category),
-        categoryLabel("zh", provider.category),
-        provider.customCategory ?? "",
-        provider.serviceTitle,
-        provider.description,
+        candidate.category,
+        categoryLabel("en", candidate.category),
+        categoryLabel("zh", candidate.category),
+        candidate.customCategory ?? "",
+        candidate.serviceTitle,
+        candidate.description,
       ]
         .join("\n")
         .toLocaleLowerCase();
@@ -57,18 +59,19 @@ export function searchProviders(
     }
 
     matches.push({
-      uid: provider.uid,
-      displayName: provider.displayName,
-      category: provider.category,
-      customCategory: provider.customCategory,
-      serviceTitle: provider.serviceTitle,
-      description: provider.description,
-      priceCents: provider.priceCents,
-      currency: provider.currency,
-      workPhotoUrl: provider.workPhotoUrl,
-      serviceRadiusKm: provider.serviceRadiusKm,
-      ratingAvg: provider.ratingAvg,
-      ratingCount: provider.ratingCount,
+      providerId: candidate.providerId,
+      serviceId: candidate.serviceId,
+      displayName: candidate.displayName,
+      category: candidate.category,
+      customCategory: candidate.customCategory,
+      serviceTitle: candidate.serviceTitle,
+      description: candidate.description,
+      priceCents: candidate.priceCents,
+      currency: candidate.currency,
+      workPhotoUrl: candidate.workPhotoUrl,
+      serviceRadiusKm: candidate.serviceRadiusKm,
+      ratingAvg: candidate.ratingAvg,
+      ratingCount: candidate.ratingCount,
       distanceKm,
     });
   }
@@ -77,6 +80,7 @@ export function searchProviders(
     (a, b) =>
       a.distanceKm - b.distanceKm ||
       b.ratingAvg - a.ratingAvg ||
-      a.uid.localeCompare(b.uid),
+      a.providerId.localeCompare(b.providerId) ||
+      a.serviceId.localeCompare(b.serviceId),
   );
 }

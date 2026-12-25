@@ -8,20 +8,30 @@ import {
   validateReviewInput,
 } from "@/lib/domain/validation";
 
-const provider = {
-  displayName: "  Maya Rivera  ",
-  contactEmail: "  Maya@Example.com ",
+const service = {
+  clientKey: "draft-1",
   category: "cleaning",
   serviceTitle: "Home cleaning",
   description: "A careful clean for busy neighbours.",
   priceCents: 5500,
-  serviceAddress: "123 King St W, Toronto, ON",
   serviceRadiusKm: 15,
   availability: {
     weekday: { enabled: true, start: "09:00", end: "17:00" },
     weekend: { enabled: false, start: "10:00", end: "16:00" },
   },
 };
+
+const provider = {
+  revision: null,
+  displayName: "  Maya Rivera  ",
+  contactEmail: "  Maya@Example.com ",
+  serviceAddress: "123 King St W, Toronto, ON",
+  services: [service],
+};
+
+function withService(patch: Record<string, unknown>) {
+  return { ...provider, services: [{ ...service, ...patch }] };
+}
 
 describe("money and text helpers", () => {
   it("converts strict decimal money strings to integer cents", () => {
@@ -44,85 +54,141 @@ describe("money and text helpers", () => {
 });
 
 describe("provider validation", () => {
-  it("trims and accepts a complete profile", () => {
-    const parsed = validateProviderInput(provider);
+  it("trims and accepts a complete profile with services", () => {
+    const parsed = validateProviderInput({
+      ...provider,
+      services: [
+        service,
+        {
+          ...service,
+          clientKey: "draft-2",
+          category: "gardening",
+          serviceTitle: "Garden rescue",
+          priceCents: 3500,
+        },
+      ],
+    });
     expect(parsed.displayName).toBe("Maya Rivera");
     expect(parsed.contactEmail).toBe("Maya@Example.com");
+    expect(parsed.serviceAddress).toBe("123 King St W, Toronto, ON");
+    expect(parsed.services).toHaveLength(2);
+    expect(parsed.services[0]).toMatchObject({
+      clientKey: "draft-1",
+      serviceTitle: "Home cleaning",
+    });
+    expect(parsed.services[1]).toMatchObject({
+      clientKey: "draft-2",
+      category: "gardening",
+      serviceTitle: "Garden rescue",
+    });
+  });
+
+  it("accepts 1 to 10 unique services and rejects an empty or oversized list", () => {
+    const makeServices = (count: number) =>
+      Array.from({ length: count }, (_, index) => ({
+        ...service,
+        clientKey: `draft-${index}`,
+      }));
+    expect(
+      validateProviderInput({ ...provider, services: makeServices(10) })
+        .services,
+    ).toHaveLength(10);
+    expect(() =>
+      validateProviderInput({ ...provider, services: [] }),
+    ).toThrow();
+    expect(() =>
+      validateProviderInput({ ...provider, services: makeServices(11) }),
+    ).toThrow();
+  });
+
+  it("rejects duplicate draft keys and duplicate existing service IDs", () => {
+    expect(() =>
+      validateProviderInput({
+        ...provider,
+        services: [
+          { ...service, clientKey: "same", id: "svc-one" },
+          { ...service, clientKey: "same", id: "svc-two" },
+        ],
+      }),
+    ).toThrow();
+    expect(() =>
+      validateProviderInput({
+        ...provider,
+        services: [
+          { ...service, clientKey: "draft-one", id: "svc-same" },
+          { ...service, clientKey: "draft-two", id: "svc-same" },
+        ],
+      }),
+    ).toThrow();
   });
 
   it("requires a meaningful custom category only for other", () => {
     expect(() =>
-      validateProviderInput({ ...provider, category: "other" }),
+      validateProviderInput(withService({ category: "other" })),
     ).toThrow();
     expect(() =>
-      validateProviderInput({
-        ...provider,
-        category: "other",
-        customCategory: "  ",
-      }),
+      validateProviderInput(
+        withService({ category: "other", customCategory: "  " }),
+      ),
     ).toThrow();
     expect(() =>
-      validateProviderInput({
-        ...provider,
-        category: "other",
-        customCategory: "x",
-      }),
+      validateProviderInput(
+        withService({ category: "other", customCategory: "x" }),
+      ),
     ).toThrow();
     expect(() =>
-      validateProviderInput({
-        ...provider,
-        category: "other",
-        customCategory: "x".repeat(41),
-      }),
+      validateProviderInput(
+        withService({ category: "other", customCategory: "x".repeat(41) }),
+      ),
     ).toThrow();
     expect(
-      validateProviderInput({
-        ...provider,
-        category: "other",
-        customCategory: "  Bike tuning  ",
-      }).customCategory,
+      validateProviderInput(
+        withService({ category: "other", customCategory: "  Bike tuning  " }),
+      ).services[0].customCategory,
     ).toBe("Bike tuning");
   });
 
-  it("rejects invalid prices, categories, times, and ranges", () => {
+  it("rejects invalid prices, categories, times, and ranges per service", () => {
     expect(() =>
-      validateProviderInput({ ...provider, priceCents: 0 }),
+      validateProviderInput(withService({ priceCents: 0 })),
     ).toThrow();
     expect(() =>
-      validateProviderInput({ ...provider, priceCents: 10_000_001 }),
+      validateProviderInput(withService({ priceCents: 10_000_001 })),
     ).toThrow();
     expect(() =>
-      validateProviderInput({ ...provider, priceCents: 12.5 }),
+      validateProviderInput(withService({ priceCents: 12.5 })),
     ).toThrow();
     expect(() =>
-      validateProviderInput({ ...provider, category: "not-a-category" }),
+      validateProviderInput(withService({ category: "not-a-category" })),
     ).toThrow();
     expect(() =>
-      validateProviderInput({ ...provider, serviceRadiusKm: 0 }),
+      validateProviderInput(withService({ serviceRadiusKm: 0 })),
     ).toThrow();
     expect(() =>
-      validateProviderInput({ ...provider, serviceRadiusKm: 101 }),
+      validateProviderInput(withService({ serviceRadiusKm: 101 })),
     ).toThrow();
     expect(() =>
-      validateProviderInput({
-        ...provider,
-        availability: {
-          ...provider.availability,
-          weekday: { enabled: true, start: "17:00", end: "09:00" },
-        },
-      }),
+      validateProviderInput(
+        withService({
+          availability: {
+            ...service.availability,
+            weekday: { enabled: true, start: "17:00", end: "09:00" },
+          },
+        }),
+      ),
     ).toThrow();
   });
 
   it("does not require valid start and end times for a disabled day", () => {
-    const parsed = validateProviderInput({
-      ...provider,
-      availability: {
-        weekday: { enabled: false, start: "", end: "" },
-        weekend: { enabled: false, start: "18:00", end: "09:00" },
-      },
-    });
-    expect(parsed.availability).toEqual({
+    const parsed = validateProviderInput(
+      withService({
+        availability: {
+          weekday: { enabled: false, start: "", end: "" },
+          weekend: { enabled: false, start: "18:00", end: "09:00" },
+        },
+      }),
+    );
+    expect(parsed.services[0].availability).toEqual({
       weekday: { enabled: false, start: "", end: "" },
       weekend: { enabled: false, start: "18:00", end: "09:00" },
     });
@@ -132,6 +198,7 @@ describe("provider validation", () => {
 describe("booking and review validation", () => {
   const booking = {
     providerId: "provider-uid",
+    serviceId: "service-123",
     date: "2026-12-28",
     period: "morning",
     bookerName: "Alex Chen",
@@ -143,21 +210,38 @@ describe("booking and review validation", () => {
   };
 
   it("accepts a complete booking and rejects bad contact fields", () => {
-    expect(validateBookingInput(booking).doorNumber).toBe("Unit 7");
-    expect(() => validateBookingInput({ ...booking, email: "not-an-email" })).toThrow();
+    expect(validateBookingInput(booking)).toMatchObject({
+      doorNumber: "Unit 7",
+      serviceId: "service-123",
+    });
+    expect(() =>
+      validateBookingInput({ ...booking, email: "not-an-email" }),
+    ).toThrow();
     expect(() => validateBookingInput({ ...booking, phone: "123" })).toThrow();
     expect(() =>
       validateBookingInput({ ...booking, phone: "call me" }),
     ).toThrow();
-    expect(() => validateBookingInput({ ...booking, doorNumber: "" })).toThrow();
+    expect(() =>
+      validateBookingInput({ ...booking, doorNumber: "" }),
+    ).toThrow();
     expect(() =>
       validateBookingInput({ ...booking, address: "x" }),
     ).toThrow();
     expect(() =>
       validateBookingInput({ ...booking, note: "x".repeat(501) }),
     ).toThrow();
-    expect(() => validateBookingInput({ ...booking, date: "2026-02-30" })).toThrow();
-    expect(() => validateBookingInput({ ...booking, period: "evening" })).toThrow();
+    expect(() =>
+      validateBookingInput({ ...booking, date: "2026-02-30" }),
+    ).toThrow();
+    expect(() =>
+      validateBookingInput({ ...booking, period: "evening" }),
+    ).toThrow();
+  });
+
+  it("requires a non-empty serviceId on a booking", () => {
+    const { serviceId: _omitted, ...withoutService } = booking;
+    expect(() => validateBookingInput(withoutService)).toThrow();
+    expect(() => validateBookingInput({ ...booking, serviceId: "  " })).toThrow();
   });
 
   it("accepts rating only, rating plus comment, and up to three photos", () => {

@@ -2,7 +2,7 @@ import { validateReviewInput } from "@/lib/domain/validation";
 import { requireUser } from "@/lib/server/auth";
 import { ApiError, jsonError } from "@/lib/server/http";
 import { readFormDataBounded } from "@/lib/server/multipart";
-import { sanitizePublicImage } from "@/lib/server/image-processing";
+import { compressImageForStorage } from "@/lib/server/image-processing";
 import {
   assertReviewEligible,
   createReview,
@@ -12,7 +12,6 @@ import {
   readImage,
   reviewPhotoPath,
   saveImage,
-  validateImageBytes,
 } from "@/lib/server/storage";
 import type { ImageMimeType } from "@/lib/domain/image";
 
@@ -62,8 +61,9 @@ export async function POST(
     const prepared: Array<{ bytes: Buffer; contentType: ImageMimeType }> = [];
     for (const file of files) {
       const bytes = new Uint8Array(await file.arrayBuffer());
-      const contentType = validateImageBytes(bytes, file.type, "photos");
-      prepared.push(await sanitizePublicImage(bytes, contentType, "photos"));
+      prepared.push(
+        await compressImageForStorage(bytes, file.type, "photos"),
+      );
     }
 
     for (const photo of prepared) {
@@ -76,14 +76,9 @@ export async function POST(
     if (uploadedPaths.length > 0 && booking.photoPath) {
       const original = await readImage(booking.photoPath);
       if (original) {
-        const originalType = validateImageBytes(
+        const safeBefore = await compressImageForStorage(
           original.bytes,
           original.contentType,
-          "photos",
-        );
-        const safeBefore = await sanitizePublicImage(
-          original.bytes,
-          originalType,
           "photos",
         );
         const path = reviewPhotoPath(bookingId, safeBefore.contentType);

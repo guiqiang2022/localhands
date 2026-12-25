@@ -5,7 +5,8 @@ import { GET as getImage } from "@/app/api/images/[...path]/route";
 import { getAdminDb, getAdminStorage } from "@/lib/server/firebase-admin";
 import type { OwnProviderProfile } from "@/lib/server/providers";
 import { readImage } from "@/lib/server/storage";
-import { tinyPngBytes, tinyPngFile } from "../fixtures/tiny-png";
+import { detectImageType } from "@/lib/domain/image";
+import { tinyPngFile } from "../fixtures/tiny-png";
 import { resetEmulator, signUpTestUser, type TestUser } from "./helpers";
 
 const cleaningService = {
@@ -187,6 +188,7 @@ describe("provider onboarding API", () => {
       serviceTitle: "Home cleaning",
       priceCents: 5500,
       serviceRadiusKm: 15,
+      workPhotoContentType: "image/webp",
       ratingAvg: 0,
       ratingCount: 0,
     });
@@ -203,7 +205,7 @@ describe("provider onboarding API", () => {
     expect(garden.id).toMatch(UUID_PATTERN);
     expect(cleaning.id).not.toBe(garden.id);
     expect(cleaning.workPhotoPath).toMatch(
-      new RegExp(`^providers/${tester.uid}/work/[0-9a-f-]+\\.png$`),
+      new RegExp(`^providers/${tester.uid}/work/[0-9a-f-]+\\.webp$`),
     );
     expect(garden.workPhotoPath).not.toBe(cleaning.workPhotoPath);
 
@@ -262,7 +264,7 @@ describe("provider onboarding API", () => {
       priceCents: 3500,
     });
     expect(String(publicBody.provider.services[0].workPhotoUrl)).toMatch(
-      /^\/api\/images\/providers\/.+\/work\/.+\.png$/,
+      /^\/api\/images\/providers\/.+\/work\/.+\.webp$/,
     );
     const rawPublic = JSON.stringify(publicBody);
     expect(rawPublic).not.toContain("maya@example.com");
@@ -282,10 +284,10 @@ describe("provider onboarding API", () => {
         { params: Promise.resolve({ path }) },
       );
       expect(response.status).toBe(200);
-      expect(response.headers.get("content-type")).toBe("image/png");
+      expect(response.headers.get("content-type")).toBe("image/webp");
       expect(
-        Buffer.from(await response.arrayBuffer()).subarray(0, 8),
-      ).toEqual(tinyPngBytes().subarray(0, 8));
+        detectImageType(new Uint8Array(await response.arrayBuffer())),
+      ).toBe("image/webp");
     }
 
     for (const parts of [
@@ -425,7 +427,7 @@ describe("provider onboarding API", () => {
     expect(garden.id).toMatch(UUID_PATTERN);
     expect(garden.id).not.toBe("draft-extra");
     expect(garden.workPhotoPath).toMatch(
-      new RegExp(`^providers/${tester.uid}/work/[0-9a-f-]+\\.png$`),
+      new RegExp(`^providers/${tester.uid}/work/[0-9a-f-]+\\.webp$`),
     );
 
     const staleRevision = await putProfile(

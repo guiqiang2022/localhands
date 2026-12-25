@@ -22,8 +22,8 @@ import {
   deleteImage,
   providerWorkPath,
   saveImage,
-  validateImageBytes,
 } from "@/lib/server/storage";
+import { compressImageForStorage } from "@/lib/server/image-processing";
 import { ensureUser } from "@/lib/server/users";
 import type { ImageMimeType } from "@/lib/domain/image";
 
@@ -126,14 +126,18 @@ export async function PUT(request: Request) {
         const photo = photoByClientKey.get(service.clientKey);
         if (!photo) continue;
         const bytes = new Uint8Array(await photo.arrayBuffer());
-        const contentType = validateImageBytes(
+        const prepared = await compressImageForStorage(
           bytes,
           photo.type,
           `services.${index}.photo`,
         );
-        const path = providerWorkPath(actor.uid, contentType);
-        await saveImage(path, bytes, contentType);
-        uploaded.push({ clientKey: service.clientKey, path, contentType });
+        const path = providerWorkPath(actor.uid, prepared.contentType);
+        await saveImage(path, prepared.bytes, prepared.contentType);
+        uploaded.push({
+          clientKey: service.clientKey,
+          path,
+          contentType: prepared.contentType,
+        });
       }
     } catch (error) {
       await cleanupImages(uploaded);

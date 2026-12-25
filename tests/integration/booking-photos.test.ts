@@ -1,11 +1,14 @@
 import { DateTime } from "luxon";
+import sharp from "sharp";
 import { beforeEach, describe, expect, it } from "vitest";
 import { POST as postBookingRoute } from "@/app/api/bookings/route";
 import { GET as getBookingPhoto } from "@/app/api/bookings/[id]/photo/route";
 import { getAdminDb, getAdminStorage } from "@/lib/server/firebase-admin";
 import { listBookings } from "@/lib/server/bookings";
 import { readImage } from "@/lib/server/storage";
-import { tinyPngBytes, tinyPngFile } from "../fixtures/tiny-png";
+import { detectImageType } from "@/lib/domain/image";
+import { noisyJpeg } from "../fixtures/noisy-jpeg";
+import { tinyPngFile } from "../fixtures/tiny-png";
 import { resetEmulator, signUpTestUser, type TestUser } from "./helpers";
 import { seedProviderRecord } from "./test-data";
 
@@ -127,14 +130,12 @@ describe("booking work-object photos", () => {
       photoContentType: string;
     };
     expect(data.photoPath).toMatch(
-      new RegExp(`^bookings/${bookingId}/[0-9a-f-]+\\.png$`),
+      new RegExp(`^bookings/${bookingId}/[0-9a-f-]+\\.webp$`),
     );
-    expect(data.photoContentType).toBe("image/png");
+    expect(data.photoContentType).toBe("image/webp");
     const stored = await readImage(data.photoPath);
-    expect(stored?.contentType).toBe("image/png");
-    expect(Array.from(stored!.bytes.subarray(0, 8))).toEqual(
-      Array.from(tinyPngBytes().subarray(0, 8)),
-    );
+    expect(stored?.contentType).toBe("image/webp");
+    expect(detectImageType(stored!.bytes)).toBe("image/webp");
 
     const bookerView = (await listBookings(booker.uid, "booker"))[0];
     expect(bookerView.hasPhoto).toBe(true);
@@ -144,13 +145,11 @@ describe("booking work-object photos", () => {
     for (const tester of [booker, provider]) {
       const photo = await getPhoto(tester, bookingId);
       expect(photo.status).toBe(200);
-      expect(photo.headers.get("content-type")).toBe("image/png");
+      expect(photo.headers.get("content-type")).toBe("image/webp");
       expect(photo.headers.get("cache-control")).toBe("private, no-store");
       expect(
-        Array.from(
-          new Uint8Array(await photo.arrayBuffer()).subarray(0, 8),
-        ),
-      ).toEqual(Array.from(tinyPngBytes().subarray(0, 8)));
+        detectImageType(new Uint8Array(await photo.arrayBuffer())),
+      ).toBe("image/webp");
     }
     const privateRead = await getPhoto(other, bookingId);
     expect(privateRead.status).toBe(404);
@@ -254,5 +253,33 @@ describe("booking work-object photos", () => {
     const bookings = await getAdminDb().collection("bookings").get();
     expect(bookings.size).toBe(1);
     expect(await bookingPhotoFiles()).toEqual([]);
+  });
+
+  it("compresses a noisy large booking photo to a WebP within 1 MiB before storage", async () => {
+    const provider = await signUpTestUser("Maya Provider");
+    const booker = await signUpTestUser("Alex Chen");
+    await seedProviderRecord(provider.uid);
+    const input = await noisyJpeg();
+    expect(input.length).toBeGreaterThan(1024 * 1024);
+    expect(input.length).toBeLessThanOrEqual(5 * 1024 * 1024);
+    const response = await postMultipart(
+      booker,
+      bookingFields(provider.uid, nextWeekday()),
+      [new File([new Uint8Array(input)], "large-roof.jpg", { type: "image/jpeg" })],
+    );
+    expect(response.status).toBe(201);
+    const { bookingId } = (await response.json()) as { bookingId: string };
+    const data = (
+      await getAdminDb().collection("bookings").doc(bookingId).get()
+    ).data() as { photoPath: string; photoContentType: string };
+    expect(data.photoPath).toMatch(
+      new RegExp(`^bookings/${bookingId}/[0-9a-f-]+\\.webp$`),
+    );
+    expect(data.photoContentType).toBe("image/webp");
+    const stored = await readImage(data.photoPath);
+    expect(stored?.contentType).toBe("image/webp");
+    expect(stored!.bytes.length).toBeLessThanOrEqual(1024 * 1024);
+    const metadata = await sharp(stored!.bytes).metadata();
+    expect(metadata.format).toBe("webp");
   });
 });

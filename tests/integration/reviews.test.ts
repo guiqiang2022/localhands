@@ -1,5 +1,6 @@
 import { DateTime } from "luxon";
 import { beforeEach, describe, expect, it } from "vitest";
+import { detectImageType } from "@/lib/domain/image";
 import { POST as postReview } from "@/app/api/bookings/[id]/review/route";
 import { GET as getImage } from "@/app/api/images/[...path]/route";
 import { GET as getReviewPhoto } from "@/app/api/reviews/[id]/photo/route";
@@ -174,11 +175,11 @@ describe("review submission", () => {
     expect(data.photoPaths).toHaveLength(1);
     for (const path of data.photoPaths) {
       expect(path).toMatch(
-        new RegExp(`^reviews/${bookingId}/[0-9a-f-]+\\.png$`),
+        new RegExp(`^reviews/${bookingId}/[0-9a-f-]+\\.webp$`),
       );
       const stored = await readImage(path);
-      expect(stored?.contentType).toBe("image/png");
-      expect(stored?.bytes.subarray(0, 8)).toEqual(tinyPngBytes().subarray(0, 8));
+      expect(stored?.contentType).toBe("image/webp");
+      expect(detectImageType(stored!.bytes)).toBe("image/webp");
     }
 
     const detail = await getProviderDetail(provider.uid);
@@ -199,12 +200,10 @@ describe("review submission", () => {
         { params: Promise.resolve({ id: bookingId }) },
       );
       expect(response.status).toBe(200);
-      expect(response.headers.get("content-type")).toBe("image/png");
+      expect(response.headers.get("content-type")).toBe("image/webp");
       expect(
-        Array.from(
-          new Uint8Array(await response.arrayBuffer()).subarray(0, 8),
-        ),
-      ).toEqual(Array.from(tinyPngBytes().subarray(0, 8)));
+        detectImageType(new Uint8Array(await response.arrayBuffer())),
+      ).toBe("image/webp");
     }
     const direct = await getImage(
       new Request(`http://localhost:3000/api/images/${data.photoPaths[0]}`),
@@ -577,7 +576,7 @@ describe("review submission", () => {
     const photoPath = (review.data() as { photoPaths: string[] })
       .photoPaths[0];
     expect(photoPath).toMatch(
-      new RegExp(`^reviews/${bookingId}/[0-9a-f-]+\\.png$`),
+      new RegExp(`^reviews/${bookingId}/[0-9a-f-]+\\.webp$`),
     );
 
     const detail = await getProviderDetail(provider.uid);
@@ -590,9 +589,9 @@ describe("review submission", () => {
       { params: Promise.resolve({ id: bookingId }) },
     );
     expect(image.status).toBe(200);
-    expect(image.headers.get("content-type")).toBe("image/png");
+    expect(image.headers.get("content-type")).toBe("image/webp");
     expect(
-      Buffer.from(await image.arrayBuffer()).subarray(0, 8),
-    ).toEqual(tinyPngBytes().subarray(0, 8));
+      detectImageType(new Uint8Array(await image.arrayBuffer())),
+    ).toBe("image/webp");
   });
 });

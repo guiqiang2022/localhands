@@ -141,16 +141,18 @@ describe("review before and result photo publication", () => {
     ).data() as { photoPaths: string[]; beforePhotoPath?: string };
     expect(storedReview.photoPaths).toHaveLength(1);
     expect(storedReview.beforePhotoPath).toMatch(
-      new RegExp(`^reviews/${bookingId}/[0-9a-f-]+\\.jpg$`),
+      new RegExp(`^reviews/${bookingId}/[0-9a-f-]+\\.webp$`),
     );
     expect(storedReview.beforePhotoPath).not.toBe(before.photoPath);
     expect(storedReview.photoPaths[0]).toMatch(
-      new RegExp(`^reviews/${bookingId}/[0-9a-f-]+\\.jpg$`),
+      new RegExp(`^reviews/${bookingId}/[0-9a-f-]+\\.webp$`),
     );
     for (const path of [storedReview.beforePhotoPath!, storedReview.photoPaths[0]]) {
       const stored = await readImage(path);
-      expect(stored?.contentType).toBe("image/jpeg");
-      expect((await sharp(stored!.bytes).metadata()).exif).toBeUndefined();
+      expect(stored?.contentType).toBe("image/webp");
+      const metadata = await sharp(stored!.bytes).metadata();
+      expect(metadata.format).toBe("webp");
+      expect(metadata.exif).toBeUndefined();
     }
     const original = await readImage(before.photoPath);
     expect((await sharp(original!.bytes).metadata()).exif).toBeTruthy();
@@ -175,9 +177,11 @@ describe("review before and result photo publication", () => {
         { params: Promise.resolve({ id: bookingId }) },
       );
       expect(published.status).toBe(200);
-      expect(published.headers.get("content-type")).toBe("image/jpeg");
+      expect(published.headers.get("content-type")).toBe("image/webp");
       const bytes = Buffer.from(await published.arrayBuffer());
-      expect((await sharp(bytes).metadata()).exif).toBeUndefined();
+      const metadata = await sharp(bytes).metadata();
+      expect(metadata.format).toBe("webp");
+      expect(metadata.exif).toBeUndefined();
       if (kind === "before") expect(bytes.equals(resultBytes)).toBe(false);
     }
     expect(await reviewFiles(bookingId)).toHaveLength(2);

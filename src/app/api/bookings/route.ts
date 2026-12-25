@@ -15,7 +15,7 @@ import {
   parseJson,
 } from "@/lib/server/http";
 import { readFormDataBounded } from "@/lib/server/multipart";
-import { validateImageBytes } from "@/lib/server/storage";
+import { compressImageForStorage } from "@/lib/server/image-processing";
 
 function looksLikeFile(value: FormDataEntryValue): value is File {
   return (
@@ -72,8 +72,7 @@ export async function POST(request: Request) {
           throw new ApiError("INVALID_INPUT", 400, "photo");
         }
         const bytes = new Uint8Array(await file.arrayBuffer());
-        const imageType = validateImageBytes(bytes, file.type, "photo");
-        photo = { bytes, contentType: imageType };
+        photo = await compressImageForStorage(bytes, file.type, "photo");
       }
     } else {
       input = validateBookingInput(await parseJson(request));

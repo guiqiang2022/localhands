@@ -151,6 +151,7 @@ export const en = {
       "Each service has its own price, availability, and reviews. All services share one work base and one booking capacity.",
     serviceListLabel: "Services offered by {name}",
     selectedService: "Selected",
+    otherServices: "View other services from this provider ({count})",
     serviceRadius: "Serves neighbours within {km} km",
     distanceFromSearch: "{distance} from the address you searched",
     workSampleAlt: "Work sample from {name}",

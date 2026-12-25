@@ -74,10 +74,70 @@ export default async function ProviderDetailPage({
     ? `/search?address=${encodeURIComponent(origin)}`
     : "/search";
 
-  function selectHref(service: PublicService): string {
+  const searchFocused = Boolean(origin && requestedService);
+  const otherServices = provider.services.filter(
+    (service) => service.serviceId !== selected.serviceId,
+  );
+
+  function selectHref(service: PublicService, focusService = false): string {
     const params = new URLSearchParams({ service: service.serviceId });
     if (origin) params.set("origin", origin);
-    return `/providers/${provider.uid}?${params.toString()}#availability`;
+    return `/providers/${provider.uid}?${params.toString()}${focusService ? "" : "#availability"}`;
+  }
+
+  function renderServiceCard(
+    service: PublicService,
+    focusService = false,
+  ) {
+    const active = service.serviceId === selected.serviceId;
+    const serviceCategory =
+      service.category === "other" && service.customCategory?.trim()
+        ? service.customCategory
+        : categoryLabel(locale, service.category);
+    return (
+      <li key={service.serviceId}>
+        <Link
+          href={selectHref(service, focusService)}
+          className={`service-picker-card${active ? " is-selected" : ""}`}
+          aria-current={active ? "true" : undefined}
+        >
+          <span className="service-picker-photo">
+            <Image
+              src={service.workPhotoUrl}
+              alt={interpolate(t.providerDetail.serviceCardPhotoAlt, {
+                service: service.serviceTitle,
+              })}
+              width={420}
+              height={260}
+              sizes="(max-width: 720px) 100vw, 220px"
+              unoptimized
+            />
+          </span>
+          <span className="tag">{serviceCategory}</span>
+          <strong className="service-picker-title">
+            {service.serviceTitle}
+          </strong>
+          <span className="service-picker-description">
+            {service.description}
+          </span>
+          <span className="service-picker-meta">
+            {formatMoney(service.priceCents, service.currency, locale)} ·{" "}
+            {service.serviceRadiusKm} km
+          </span>
+          <StarRating
+            rating={service.ratingAvg}
+            count={service.ratingCount}
+            locale={locale}
+            t={t}
+          />
+          {active && (
+            <span className="service-picker-selected">
+              {t.providerDetail.selectedService}
+            </span>
+          )}
+        </Link>
+      </li>
+    );
   }
 
   return (
@@ -86,82 +146,30 @@ export default async function ProviderDetailPage({
         ← {t.providerDetail.backToSearch}
       </Link>
 
-      <section
-        className="provider-services"
-        aria-labelledby="provider-services-title"
-      >
-        <div className="section-heading">
-          <p className="kicker">{t.providerDetail.serviceListTitle}</p>
-          <h2 id="provider-services-title">
-            {interpolate(t.providerDetail.serviceListLabel, {
+      {!searchFocused && (
+        <section
+          className="provider-services"
+          aria-labelledby="provider-services-title"
+        >
+          <div className="section-heading">
+            <p className="kicker">{t.providerDetail.serviceListTitle}</p>
+            <h2 id="provider-services-title">
+              {interpolate(t.providerDetail.serviceListLabel, {
+                name: provider.displayName,
+              })}
+            </h2>
+            <p>{t.providerDetail.serviceListHint}</p>
+          </div>
+          <ul
+            className="service-picker-list"
+            aria-label={interpolate(t.providerDetail.serviceListLabel, {
               name: provider.displayName,
             })}
-          </h2>
-          <p>{t.providerDetail.serviceListHint}</p>
-        </div>
-        <ul
-          className="service-picker-list"
-          aria-label={interpolate(t.providerDetail.serviceListLabel, {
-            name: provider.displayName,
-          })}
-        >
-          {provider.services.map((service) => {
-            const active = service.serviceId === selected.serviceId;
-            const serviceCategory =
-              service.category === "other" && service.customCategory?.trim()
-                ? service.customCategory
-                : categoryLabel(locale, service.category);
-            return (
-              <li key={service.serviceId}>
-                <Link
-                  href={selectHref(service)}
-                  className={`service-picker-card${active ? " is-selected" : ""}`}
-                  aria-current={active ? "true" : undefined}
-                >
-                  <span className="service-picker-photo">
-                    <Image
-                      src={service.workPhotoUrl}
-                      alt={interpolate(t.providerDetail.serviceCardPhotoAlt, {
-                        service: service.serviceTitle,
-                      })}
-                      width={420}
-                      height={260}
-                      sizes="(max-width: 720px) 100vw, 220px"
-                      unoptimized
-                    />
-                  </span>
-                  <span className="tag">{serviceCategory}</span>
-                  <strong className="service-picker-title">
-                    {service.serviceTitle}
-                  </strong>
-                  <span className="service-picker-description">
-                    {service.description}
-                  </span>
-                  <span className="service-picker-meta">
-                    {formatMoney(
-                      service.priceCents,
-                      service.currency,
-                      locale,
-                    )}{" "}
-                    · {service.serviceRadiusKm} km
-                  </span>
-                  <StarRating
-                    rating={service.ratingAvg}
-                    count={service.ratingCount}
-                    locale={locale}
-                    t={t}
-                  />
-                  {active && (
-                    <span className="service-picker-selected">
-                      {t.providerDetail.selectedService}
-                    </span>
-                  )}
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
-      </section>
+          >
+            {provider.services.map((service) => renderServiceCard(service))}
+          </ul>
+        </section>
+      )}
 
       <section className="provider-hero" aria-labelledby="provider-title">
         <div className="provider-photo">
@@ -212,6 +220,21 @@ export default async function ProviderDetailPage({
           </p>
         </div>
       </section>
+
+      {searchFocused && otherServices.length > 0 && (
+        <details className="provider-more-services">
+          <summary>
+            {interpolate(t.providerDetail.otherServices, {
+              count: otherServices.length,
+            })}
+          </summary>
+          <ul className="service-picker-list">
+            {otherServices.map((service) =>
+              renderServiceCard(service, true),
+            )}
+          </ul>
+        </details>
+      )}
 
       <section
         id="availability"

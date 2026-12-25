@@ -17,6 +17,7 @@ LocalHands 是一个中英文双语的邻里服务预订平台：服务提供者
 - 登录入口：Google、邮箱/密码登录与注册、匿名登录（“以访客身份继续”）；Apple 登录 UI 暂时隐藏，代码保留 provider 支持。匿名账号可搜索、预订、查看自己的预订并评价，但不能发布服务；点击发布/提供者入口会提示“请重新登录后发布服务”，服务端 `PUT /api/provider/profile` 也会以 `403 RELOGIN_REQUIRED` 拒绝匿名令牌。
 - 提供者：一个账号发布 1–10 项服务。所有服务共用一个工作起点；每项服务独立设置类别/自定义类别、标题、描述、价格、作品照片、1–100 km 服务半径、工作日/周末可预约时间与评分。
 - 预订者：按地址/邮编、距离与关键词搜索；每条结果是具体服务，同时满足“搜索半径”和该服务的半径，按直线距离升序，显示服务内容、价格、该服务的平均评分与评价数。
+- 从搜索结果进入提供者页时直接展示所点服务的照片、描述、价格、评分和日历，该提供者的其他服务默认折叠在“查看其他服务”入口中；直达提供者页仍显示完整服务列表。
 - 可预约日历：月历按所选服务的可预约时间计算，当天至少提前 60 分钟；已被任意服务占用的提供者/日期/时段在所有服务的日历上都会变为不可选。
 - 原子预订锁：同一提供者在同一日期/时段只能成功一单（不论选择哪项服务）；同一预订者同一日期/时段只能持有一个预订（Firestore transaction + 两个确定性锁文档）。预订快照保留所选服务的标题、类别、价格与时间窗。
 - 提供者确认到达时间、预订者取消、提供者拒绝；取消/拒绝释放锁。已确认是终态。
@@ -206,13 +207,13 @@ firebase emulators:exec --only auth,firestore,storage,functions --project demo-l
 
 ![按距离排序的搜索结果及评分](docs/screenshots/desktop-search-rated.png)
 
-![提供者的多项服务、共享日历与所选服务评价](docs/screenshots/desktop-provider-calendar.png)
+![从搜索进入后聚焦所选服务、折叠其他服务及共享日历](docs/screenshots/desktop-provider-calendar.png)
 
 ![提供者收到的预订、联系方式与工作对象照片](docs/screenshots/desktop-provider-dashboard.png)
 
 ![完成服务后的 Before / After 评价对比](docs/screenshots/desktop-review-comparison.png)
 
-<img src="docs/screenshots/mobile-home.png" alt="移动端首页" width="260" /> <img src="docs/screenshots/mobile-sign-in.png" alt="移动端邮箱与匿名登录入口" width="260" /> <img src="docs/screenshots/mobile-provider-calendar.png" alt="移动端日历及照片对比" width="260" /> <img src="docs/screenshots/mobile-provider-form.png" alt="移动端多服务工作表单" width="260" /> <img src="docs/screenshots/mobile-dashboard.png" alt="移动端预订与工作对象照片" width="260" />
+<img src="docs/screenshots/mobile-home.png" alt="移动端首页" width="260" /> <img src="docs/screenshots/mobile-sign-in.png" alt="移动端邮箱与匿名登录入口" width="260" /> <img src="docs/screenshots/mobile-provider-calendar.png" alt="移动端日历及照片对比" width="260" /> <img src="docs/screenshots/mobile-provider-search-focus.png" alt="搜索进入时聚焦所选服务" width="260" /> <img src="docs/screenshots/mobile-provider-form.png" alt="移动端多服务工作表单" width="260" /> <img src="docs/screenshots/mobile-dashboard.png" alt="移动端预订与工作对象照片" width="260" />
 
 ## API 概览
 

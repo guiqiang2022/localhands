@@ -136,6 +136,7 @@ export const zh: Messages = {
     serviceListHint: "每项服务有各自的价格、可预约时间和评价；所有服务共用同一个工作起点和同一份预订容量。",
     serviceListLabel: "{name} 提供的服务",
     selectedService: "已选择",
+    otherServices: "查看该提供者的其他服务（{count}）",
     serviceRadius: "服务范围约 {km} 公里",
     distanceFromSearch: "距你搜索的地址 {distance}",
     workSampleAlt: "{name} 的作品照片",

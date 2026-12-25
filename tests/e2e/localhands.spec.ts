@@ -216,21 +216,28 @@ test("complete neighbourhood booking, confirmation, notification and review jour
   await expect(
     bookerPage.getByRole("heading", { level: 1, name: "Home cleaning" }),
   ).toBeVisible();
-  await expect(bookerPage.locator(".service-picker-card")).toHaveCount(2);
-  await expect(
-    bookerPage.locator(".service-picker-card.is-selected"),
-  ).toContainText("Home cleaning");
-  await expect(bookerPage.locator(".service-picker-card")).toContainText([
-    "Home cleaning",
-    "Garden rescue",
-  ]);
-  await expect(bookerPage.locator(".service-picker-card img")).toHaveCount(2);
-  await expect(bookerPage.locator(".service-picker-card").nth(0)).toContainText(
+  await expect(bookerPage.locator(".provider-services")).toHaveCount(0);
+  await expect(bookerPage.locator(".provider-hero .provider-description")).toContainText(
     "A careful clean for busy neighbours in the neighbourhood.",
   );
-  await expect(bookerPage.locator(".service-picker-card").nth(1)).toContainText(
+  await expect(bookerPage.locator(".provider-hero img")).toBeVisible();
+  const moreServices = bookerPage.locator(".provider-more-services");
+  await expect(moreServices).toBeVisible();
+  await expect(moreServices).not.toHaveAttribute("open", "");
+  const otherServiceCard = moreServices.locator(".service-picker-card");
+  await expect(otherServiceCard).toHaveCount(1);
+  await expect(otherServiceCard).not.toBeVisible();
+  await moreServices.locator("summary").click();
+  await expect(moreServices).toHaveAttribute("open", "");
+  await expect(otherServiceCard).toBeVisible();
+  await expect(otherServiceCard).toContainText("Garden rescue");
+  await expect(otherServiceCard).toContainText(
     "Help for the overgrown corner and tired beds.",
   );
+  await expect(otherServiceCard.locator("img")).toBeVisible();
+  await moreServices.locator("summary").click();
+  await expect(moreServices).not.toHaveAttribute("open", "");
+  await expect(otherServiceCard).not.toBeVisible();
   await expect(
     bookerPage.getByText("Serves neighbours within 15 km"),
   ).toBeVisible();
@@ -528,6 +535,9 @@ test("complete neighbourhood booking, confirmation, notification and review jour
   await expect(
     reviewPage.getByText("Wonderful help and a spotless kitchen."),
   ).toBeVisible();
+  await expect(
+    reviewPage.locator(".provider-services .service-picker-card"),
+  ).toHaveCount(2);
   await expect(reviewPage.locator(".review-comparison img")).toHaveCount(2);
   await expect(
     reviewPage.locator(".review-comparison figcaption"),
@@ -610,10 +620,28 @@ test("complete neighbourhood booking, confirmation, notification and review jour
     caret: "initial",
   });
   await mobilePage.goto(`${APP_URL}/providers/${providerUser.uid}`);
+  await expect(
+    mobilePage.locator(".provider-services .service-picker-card"),
+  ).toHaveCount(2);
   await expect(mobilePage.locator(".calendar-grid")).toBeVisible();
   await noHorizontalOverflow(mobilePage);
   await mobilePage.screenshot({
     path: "test-results/qa/mobile-provider-calendar.png",
+    fullPage: true,
+    caret: "initial",
+  });
+  await mobilePage.goto(
+    `${APP_URL}/providers/${providerUser.uid}?service=${gardenServiceId}&origin=M5V%202T6`,
+  );
+  await expect(
+    mobilePage.getByRole("heading", { level: 1, name: "Garden rescue" }),
+  ).toBeVisible();
+  await expect(mobilePage.locator(".provider-services")).toHaveCount(0);
+  await expect(mobilePage.locator(".provider-more-services")).toBeVisible();
+  await expect(mobilePage.locator(".calendar-grid")).toBeVisible();
+  await noHorizontalOverflow(mobilePage);
+  await mobilePage.screenshot({
+    path: "test-results/qa/mobile-provider-search-focus.png",
     fullPage: true,
     caret: "initial",
   });

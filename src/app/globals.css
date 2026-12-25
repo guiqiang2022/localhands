@@ -1530,6 +1530,39 @@ img {
   font-weight: 700;
 }
 
+.provider-more-services {
+  margin-block-end: clamp(1.5rem, 3vw, 2.2rem);
+  padding: 0.8rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--surface);
+}
+
+.provider-more-services > summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--cobalt-deep);
+  font-family: var(--font-heading-family);
+  font-size: clamp(1.05rem, 2vw, 1.25rem);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.provider-more-services > summary:hover {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.25rem;
+}
+
+.provider-more-services[open] > summary {
+  margin-block-end: 0.9rem;
+}
+
+.provider-more-services .service-picker-list {
+  margin-block-start: 0;
+}
+
 .provider-hero {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);

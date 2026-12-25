@@ -46,7 +46,7 @@ env:
     value: "60"
     availability: [RUNTIME]
   - variable: APP_BASE_URL
-    value: https://localhands--localhands-70f5a.us-central1.hosted.app
+    value: https://localhands-1--localhands-70f5a.us-central1.hosted.app
     availability: [RUNTIME]
   - variable: GEOCODER_MODE
     value: google

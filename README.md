@@ -7,7 +7,7 @@ LocalHands 是一个中英文双语的邻里服务预订平台：服务提供者
 - 产品/技术设计：[docs/superpowers/specs/2026-12-24-localhands-design.md](docs/superpowers/specs/2026-12-24-localhands-design.md)
 - 实施计划：[docs/superpowers/plans/2026-12-24-localhands-implementation.md](docs/superpowers/plans/2026-12-24-localhands-implementation.md)
 
-> 本说明中的真实 OAuth、Resend 与 Google Maps 配置尚未在生产环境执行；本地交付与验证使用 Firebase Emulator 和 outbox 邮件模式。
+> 当前生产 App Hosting 后端为 `localhands-1`（GitHub 自动部署）：Google 登录、Firestore/Storage、Google Geocoding 已配置；Apple 登录、Resend 与邮件 Cloud Functions 仍需后续配置。本地测试使用 Firebase Emulator 和 outbox 邮件模式。
 
 ## 已实现的功能
 
@@ -176,21 +176,21 @@ firebase emulators:exec --only auth,firestore,storage,functions --project demo-l
 
 ## 启用真实服务（生产上线前）
 
-这些步骤尚未执行，部署需要你明确同意与对应凭据：
+以下为生产环境配置记录。Firebase 项目、Google 登录、Firestore/Storage 规则、Google Geocoding、App Hosting 已配置；Apple 登录与 Resend/邮件函数仍未完成：
 
 1. **Firebase 项目**：`.firebaserc` 指向 `localhands-70f5a`。给项目启用 Blaze 计划（App Hosting 必需）并启用 Authentication。
 2. **登录方式**：在 Firebase Console → Authentication → Sign-in method 启用 Google；按 Apple 要求配置 Service ID / Team ID / Key ID / 私钥后启用 Apple。给 App Hosting 域名与 `localhost` 加入 Authorized domains。
 3. **Web SDK 配置**：把真实 `NEXT_PUBLIC_FIREBASE_*` 写入 App Hosting 环境或 `web-app/.env.local`；`NEXT_PUBLIC_USE_EMULATORS=0`。
 4. **地址 → 坐标**：启用 Google Maps Geocoding API，设置 `GEOCODER_MODE=google`、`GOOGLE_MAPS_API_KEY`（建议限制为该 API），保持 `APP_COUNTRY=CA` 或改成目标国家。
 5. **邮件**：创建 Resend 账号和 API Key；`firebase functions:secrets:set RESEND_API_KEY`。为 Functions 配置 `MAIL_FROM`（已验证的发件域）、`APP_BASE_URL`（真实 https 站点）、`MAIL_MODE=resend`。
-6. **App Hosting**：`firebase.json` 的 `apphosting.rootDir` 已改为 `/web-app`，[apphosting.yaml](apphosting.yaml) 已放在该应用根目录。按其中注释配置 BUILD/RUNTIME 环境变量；`GOOGLE_MAPS_API_KEY` 可作为 App Hosting secret，命令示例：
+6. **App Hosting**：GitHub 后端 `localhands-1` 已连接 `guiqiang2022/localhands` 的 `main` 分支，根目录 `/`，站点为 `https://localhands-1--localhands-70f5a.us-central1.hosted.app`。生产环境变量与 Secret 引用已写入 [apphosting.yaml](apphosting.yaml)。本地 CLI 配置的 `firebase.json` `apphosting.rootDir` 为 `/web-app`、`backendId` 为 `localhands-1`。Secret 授权示例：
 
    ```powershell
    firebase apphosting:secrets:set GOOGLE_MAPS_API_KEY
-   firebase apphosting:secrets:grantaccess GOOGLE_MAPS_API_KEY --backend localhands
+   firebase apphosting:secrets:grantaccess GOOGLE_MAPS_API_KEY --backend localhands-1
    ```
 
-7. **发布**：完成上述配置后，由负责人在仓库根目录执行 Firebase 部署（规则、Functions、App Hosting）。本次交付**没有执行生产部署**。
+7. **发布**：App Hosting 通过 GitHub `main` 推送自动发布；Functions 需在配置 Resend 后另行部署。
 
 ## 界面预览
 

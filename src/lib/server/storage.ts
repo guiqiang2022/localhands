@@ -38,6 +38,13 @@ export function providerWorkPath(uid: string, contentType: ImageMimeType): strin
   return `providers/${uid}/work/${randomUUID()}.${EXTENSIONS[contentType]}`;
 }
 
+export function bookingPhotoPath(
+  bookingId: string,
+  contentType: ImageMimeType,
+): string {
+  return `bookings/${bookingId}/${randomUUID()}.${EXTENSIONS[contentType]}`;
+}
+
 export function reviewPhotoPath(
   bookingId: string,
   contentType: ImageMimeType,

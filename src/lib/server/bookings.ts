@@ -9,6 +9,7 @@ import {
 } from "@/lib/domain/availability";
 import type { CategoryId } from "@/lib/domain/categories";
 import { haversineKm } from "@/lib/domain/geo";
+import type { ImageMimeType } from "@/lib/domain/image";
 import type {
   BookingStatus,
   Period,
@@ -24,6 +25,7 @@ import { getDefaultGeocoder } from "./geocoder";
 import { ApiError } from "./http";
 import { bookerLockId, slotLockId } from "./ids";
 import type { ProviderRecord } from "./providers";
+import { bookingPhotoPath, deleteImage, saveImage } from "./storage";
 
 export { bookerLockId, slotLockId } from "./ids";
 
@@ -62,6 +64,8 @@ export interface BookingRecord {
   availabilitySnapshot: TimeWindow;
   contact: BookingContact;
   serviceLocation: BookingServiceLocation;
+  photoPath?: string;
+  photoContentType?: ImageMimeType;
   arrivalTime?: string | null;
   confirmedAt?: unknown;
   declinedAt?: unknown;
@@ -76,6 +80,7 @@ export interface BookingView {
   serviceId: string;
   bookerId: string;
   serviceSnapshot: BookingServiceSnapshot;
+  hasPhoto: boolean;
   date: string;
   period: Period;
   status: BookingStatus;
@@ -113,6 +118,7 @@ export function toBookingView(id: string, data: BookingRecord): BookingView {
     serviceId: data.serviceId,
     bookerId: data.bookerId,
     serviceSnapshot: data.serviceSnapshot,
+    hasPhoto: Boolean(data.photoPath),
     date: data.date,
     period: data.period,
     status: data.status,
@@ -130,9 +136,15 @@ export function toBookingView(id: string, data: BookingRecord): BookingView {
   };
 }
 
+export interface PreparedBookingPhoto {
+  bytes: Uint8Array;
+  contentType: ImageMimeType;
+}
+
 export async function createBooking(
   bookerId: string,
   input: BookingCreateInput,
+  photo?: PreparedBookingPhoto,
 ): Promise<{ bookingId: string }> {
   const geocoder = getDefaultGeocoder();
   const serviceLocation = await geocoder.geocode(input.address);
@@ -149,8 +161,15 @@ export async function createBooking(
     .collection("bookerLocks")
     .doc(bookerLockId(bookerId, input.date, input.period));
   const bookingRef = db.collection("bookings").doc();
+  const photoPath = photo
+    ? bookingPhotoPath(bookingRef.id, photo.contentType)
+    : undefined;
+  if (photo && photoPath) {
+    await saveImage(photoPath, photo.bytes, photo.contentType);
+  }
 
-  await db.runTransaction(async (transaction) => {
+  try {
+    await db.runTransaction(async (transaction) => {
     const [providerSnapshot, providerLock, bookerLock] = await Promise.all([
       transaction.get(providerRef),
       transaction.get(providerLockRef),
@@ -234,6 +253,9 @@ export async function createBooking(
         lng: serviceLocation.lng,
         formattedAddress: serviceLocation.formattedAddress,
       },
+      ...(photo && photoPath
+        ? { photoPath, photoContentType: photo.contentType }
+        : {}),
       createdAt: now,
       updatedAt: now,
     };
@@ -257,7 +279,21 @@ export async function createBooking(
       period: input.period,
       createdAt: now,
     });
-  });
+    });
+  } catch (error) {
+    if (photoPath) {
+      try {
+        const snapshot = await bookingRef.get();
+        if (!snapshot.exists) await deleteImage(photoPath);
+      } catch (cleanupError) {
+        console.error("Failed to clean up staged booking photo", {
+          bookingId: bookingRef.id,
+          cleanupError,
+        });
+      }
+    }
+    throw error;
+  }
 
   return { bookingId: bookingRef.id };
 }

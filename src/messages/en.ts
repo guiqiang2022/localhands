@@ -209,7 +209,7 @@ export const en = {
     noteHelp: "Optional. Anything they should know before arriving.",
     photoLabel: "Work-object photo",
     photoHelp:
-      "Optional. One JPEG, PNG, or WebP image up to 5 MB. Show the item or area that needs work.",
+      "Optional. One JPEG, PNG, or WebP image up to 5 MB. We automatically compress and convert uploads to WebP (1 MB max) for storage. Show the item or area that needs work.",
     photoChoose: "Add a work-object photo",
     photoChange: "Replace work-object photo",
     photoRemove: "Remove photo",
@@ -282,7 +282,7 @@ export const en = {
       "Enter an amount in CAD, for example 55 or 55.50. You collect payment offline.",
     photo: "Work photo",
     photoHelp:
-      "One JPEG, PNG, or WebP image, up to 5 MB. Show a real example of your work.",
+      "One JPEG, PNG, or WebP image, up to 5 MB. We automatically compress and convert uploads to WebP (1 MB max) for storage. Show a real example of your work.",
     photoChange: "Replace photo",
     photoPreviewAlt: "Your work photo preview",
     photoRequired: "Add one work photo to publish your service.",
@@ -399,7 +399,7 @@ export const en = {
     commentHelp: "Optional. Up to 1000 characters.",
     resultPhotoLabel: "Result photo",
     resultPhotoHelp:
-      "Optional. One JPEG, PNG, or WebP image up to 5 MB. If this booking has a work-object photo, the two will appear as a Before / After comparison.",
+      "Optional. One JPEG, PNG, or WebP image up to 5 MB. We automatically compress and convert uploads to WebP (1 MB max) for storage. If this booking has a work-object photo, the two will appear as a Before / After comparison.",
     resultPhotoChoose: "Add result photo",
     resultPhotoChange: "Replace result photo",
     resultPhotoRemove: "Remove photo",

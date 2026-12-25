@@ -104,7 +104,9 @@ export async function seedSecondProvider(
         priceCents: 4200,
         currency: "CAD",
         workPhotoPath,
-        workPhotoContentType: "image/png",
+        workPhotoContentType: workPhotoPath.endsWith(".webp")
+          ? "image/webp"
+          : "image/png",
         serviceRadiusKm: 15,
         availability: {
           weekday: { enabled: true, start: "09:00", end: "17:00" },

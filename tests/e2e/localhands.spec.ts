@@ -167,7 +167,7 @@ test("complete neighbourhood booking, confirmation, notification and review jour
   expect(cleaningServiceId).not.toBe(gardenServiceId);
   const workPhotoPath = cleaningService.workPhotoPath;
   expect(workPhotoPath).toMatch(
-    new RegExp(`^providers/${providerUser.uid}/work/.+\\.png$`),
+    new RegExp(`^providers/${providerUser.uid}/work/.+\\.webp$`),
   );
 
   // A guest searches from a postal code, reads the result, and opens the listing.
@@ -309,9 +309,9 @@ test("complete neighbourhood booking, confirmation, notification and review jour
     await e2eDb.collection("bookings").doc(bookingId).get()
   ).data();
   expect(bookingData?.photoPath).toMatch(
-    new RegExp(`^bookings/${bookingId}/[0-9a-f-]+\\.png$`),
+    new RegExp(`^bookings/${bookingId}/[0-9a-f-]+\\.webp$`),
   );
-  expect(bookingData?.photoContentType).toBe("image/png");
+  expect(bookingData?.photoContentType).toBe("image/webp");
   const bookingPhotoPath = String(bookingData?.photoPath);
   expect(
     (await fetch(`${APP_URL}/api/images/${bookingPhotoPath}`)).status,
@@ -480,7 +480,7 @@ test("complete neighbourhood booking, confirmation, notification and review jour
     providerId: providerUser.uid,
     serviceId: cleaningServiceId,
     photoPath: bookingPhotoPath,
-    photoContentType: "image/png",
+    photoContentType: String(bookingData?.photoContentType),
     bookerId: bookerUser.uid,
     bookerEmail: BOOKER_EMAIL,
     bookerName: "Alex Booker",
@@ -518,7 +518,7 @@ test("complete neighbourhood booking, confirmation, notification and review jour
   );
   expect(review.data()?.photoPaths).toHaveLength(1);
   expect(String(review.data()?.beforePhotoPath)).toMatch(
-    new RegExp(`^reviews/${pastBookingId}/[0-9a-f-]+\\.png$`),
+    new RegExp(`^reviews/${pastBookingId}/[0-9a-f-]+\\.webp$`),
   );
 
   const reviewPage = await browser.newPage({ locale: "en-CA" });

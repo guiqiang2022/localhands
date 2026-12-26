@@ -61,4 +61,4 @@ env:
     availability: [RUNTIME]
 
 # Functions have their own environment (see functions/.env.<project_ID>),
-# separate from App Hosting. Resend/mail setup is intentionally deferred.
+# configured and deployed separately from App Hosting.

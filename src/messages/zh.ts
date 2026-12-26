@@ -38,6 +38,8 @@ export const zh: Messages = {
   auth: {
     title: "登录 LocalHands",
     intro: "使用 Google 或邮箱登录，即可预约服务或发布你的手艺；也可以匿名登录只预约服务。",
+    introWithFacebook:
+      "使用 Google、Facebook 或邮箱登录，即可预约服务或发布你的手艺；也可以匿名登录只预约服务。",
     google: "使用 Google 继续",
     facebook: "使用 Facebook 继续",
     apple: "使用 Apple 继续",

@@ -39,6 +39,8 @@ export const en = {
     title: "Sign in to LocalHands",
     intro:
       "Use Google or email to book help or offer your skills — or continue as a guest to book.",
+    introWithFacebook:
+      "Use Google, Facebook, or email to book help or offer your skills — or continue as a guest to book.",
     google: "Continue with Google",
     facebook: "Continue with Facebook",
     apple: "Continue with Apple",

@@ -276,6 +276,7 @@ test("complete neighbourhood booking, confirmation, notification and review jour
   await expect(
     bookerPage.getByRole("button", { name: "Continue with Facebook" }),
   ).toBeVisible();
+  await expect(bookerPage.locator(".auth-lead")).toContainText("Facebook");
   await expect(
     bookerPage.getByRole("button", { name: /Apple/ }),
   ).toHaveCount(0);
@@ -539,6 +540,7 @@ test("complete neighbourhood booking, confirmation, notification and review jour
   expect(new URL(sharePopup.url()).searchParams.get("u")).toBe(
     `${APP_URL}/providers/${providerUser.uid}?service=${cleaningServiceId}#reviews`,
   );
+  expect(await sharePopup.evaluate(() => window.name)).toBe("");
   await sharePopup.close();
   await expect(pastCard.locator("summary")).toHaveCount(0);
   await expect(
@@ -763,6 +765,10 @@ test("persists the detected UI locale after sign-in and syncs a later switch", a
   const context = await browser.newContext({ locale: "zh-CN" });
   const page = await context.newPage();
   await page.goto(`${APP_URL}/sign-in?next=${encodeURIComponent("/")}`);
+  await expect(
+    page.getByRole("button", { name: "使用 Facebook 继续" }),
+  ).toBeVisible();
+  await expect(page.locator(".auth-lead")).toContainText("Facebook");
   await devSignIn(page, "zh.e2e@example.com");
   await expect(
     page.getByRole("heading", { level: 1, name: "问问街坊。" }),

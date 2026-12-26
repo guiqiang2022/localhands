@@ -110,6 +110,8 @@ function SignInView() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const facebookLoginEnabled =
+    process.env.NEXT_PUBLIC_FACEBOOK_LOGIN_ENABLED === "1";
 
   useEffect(() => {
     if (!loading && user && !user.isAnonymous && pending !== "signup") {
@@ -185,7 +187,9 @@ function SignInView() {
       <section className="auth-card" aria-labelledby="signin-title">
         <p className="auth-card-kicker">LocalHands</p>
         <h1 id="signin-title">{t.auth.title}</h1>
-        <p className="auth-lead">{t.auth.intro}</p>
+        <p className="auth-lead">
+          {facebookLoginEnabled ? t.auth.introWithFacebook : t.auth.intro}
+        </p>
         {user?.isAnonymous && (
           <section className="auth-relogin-panel" role="status">
             <h2>{t.auth.reloginTitle}</h2>
@@ -204,7 +208,7 @@ function SignInView() {
               {pending === "google" ? t.auth.opening : t.auth.google}
             </span>
           </button>
-          {process.env.NEXT_PUBLIC_FACEBOOK_LOGIN_ENABLED === "1" && (
+          {facebookLoginEnabled && (
             <button
               type="button"
               className="auth-provider-button"

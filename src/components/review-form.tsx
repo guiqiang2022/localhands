@@ -104,7 +104,7 @@ export function ReviewForm({
     if (shareToFacebook) {
       sharePopup = window.open(
         "about:blank",
-        `localhands-facebook-share-${bookingId}`,
+        "_blank",
         "popup=yes,width=640,height=640",
       );
       if (sharePopup) {

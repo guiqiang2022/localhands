@@ -60,3 +60,13 @@ describe("provider request wording", () => {
     expect(zh.providerForm.goToBookings).toBe("查看收到的请求");
   });
 });
+
+describe("Facebook wording", () => {
+  it("names Facebook in sign-in and review-sharing copy for both locales", () => {
+    expect(en.auth.introWithFacebook).toContain("Facebook");
+    expect(zh.auth.introWithFacebook).toContain("Facebook");
+    expect(zh.auth.facebook).toBe("使用 Facebook 继续");
+    expect(zh.review.shareToFacebook).toBe("同时分享到 Facebook");
+    expect(zh.review.shareHint).toContain("Facebook");
+  });
+});

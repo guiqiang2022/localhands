@@ -10,7 +10,7 @@ LocalHands 是一个中英文双语的邻里服务预订平台：服务提供者
 - 预订与评价照片对比设计：[docs/superpowers/specs/2026-12-25-booking-review-photos-design.md](docs/superpowers/specs/2026-12-25-booking-review-photos-design.md)
 - 上传图片 WebP 压缩设计：[docs/superpowers/specs/2026-12-26-webp-image-compression-design.md](docs/superpowers/specs/2026-12-26-webp-image-compression-design.md)
 
-> 当前生产 App Hosting 后端为 `localhands-1`（GitHub 自动部署）：Google 登录、邮箱/密码登录、匿名登录、Firestore/Storage、Google Geocoding 已配置；Apple 登录入口暂时隐藏（等待付费 Apple Developer 账号），Resend 与邮件 Cloud Functions 仍需后续配置。本地测试使用 Firebase Emulator 和 outbox 邮件模式。
+> 当前生产 App Hosting 后端为 `localhands-1`（GitHub 自动部署）：Google 登录、邮箱/密码登录、匿名登录、Firestore/Storage、Google Geocoding 与 Resend 邮件 Cloud Functions 已配置；Apple 登录入口暂时隐藏（等待付费 Apple Developer 账号），Facebook 登录代码已接入但由默认关闭的开关控制。本地测试使用 Firebase Emulator 和 outbox 邮件模式。
 
 ## 已实现的功能
 
@@ -196,7 +196,7 @@ firebase emulators:exec --only auth,firestore,storage,functions --project demo-l
    firebase apphosting:secrets:grantaccess GOOGLE_MAPS_API_KEY --backend localhands-1
    ```
 
-7. **发布**：App Hosting 通过 GitHub `main` 推送自动发布；Functions 需在配置 Resend 后另行部署。
+7. **发布**：App Hosting 通过 GitHub `main` 推送自动发布；Functions 通过 `firebase deploy --only functions` 单独部署，目前 `mailBookingCreated` 与 `mailBookingConfirmed` 已部署并处于 `resend` 模式。
 
 ## 界面预览
 

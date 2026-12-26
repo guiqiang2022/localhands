@@ -2,6 +2,13 @@
 
 LocalHands 的 Facebook 登录代码已经准备好，但生产环境默认关闭。评价后的 Facebook 分享不需要额外权限或 token，可以通过 Facebook 官方分享窗口直接使用。
 
+## 可直接填入 Meta 的网址
+
+- **Privacy Policy URL**：`https://localhands.app/privacy`
+- **User data deletion instructions URL**：`https://localhands.app/data-deletion`
+
+两个页面都是公开、无需登录、支持英文与简体中文，并从网站页脚链接。数据删除页面是说明/联系入口，不是 Data Deletion Callback API；在 Meta 选择“用户数据删除说明网址”（instructions URL）并填写上面的地址。
+
 ## 一、创建 Meta 开发者应用
 
 1. 打开 <https://developers.facebook.com/apps>，用管理 LocalHands 的 Facebook 账号创建应用。
@@ -10,7 +17,7 @@ LocalHands 的 Facebook 登录代码已经准备好，但生产环境默认关�
 4. 设置 App Domains：
    - `localhands.app`
    - `localhands-70f5a.firebaseapp.com`
-5. 准备可公开访问的隐私政策 URL、服务条款 URL 和用户数据删除说明 URL。当前仓库还没有 `/privacy` 页面；Live 模式前需要先发布这类页面。Meta 在 App Settings 或 Live 模式检查时可能要求这些地址。
+5. 在 App Settings 中填写上面的隐私政策 URL 和用户数据删除说明网址。准备好服务条款 URL（如需要在 Meta 填写）。Meta 在 Live 模式检查时可能还会要求这些地址；页面上的联系邮箱是当前可收件的 `guiqiang2022@gmail.com`。隐私政策是按本项目实际功能整理的运营说明，正式上线前负责人仍应根据实际主体信息和适用法律复核。
 
 ## 二、配置 Facebook Login 回调地址
 

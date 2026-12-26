@@ -308,6 +308,105 @@ img {
   font-weight: 700;
 }
 
+.footer-copy {
+  display: grid;
+  gap: 0.5rem;
+  max-width: 64rem;
+}
+
+.footer-legal-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 1.25rem;
+}
+
+.footer-legal-links a,
+.legal-email,
+.legal-secondary-link {
+  color: var(--cobalt-deep);
+  font-weight: 650;
+  text-underline-offset: 0.18rem;
+}
+
+.legal-page {
+  max-width: 62rem;
+  padding-block-end: 1rem;
+}
+
+.legal-header {
+  padding-block: clamp(2rem, 4vw, 3.5rem) 1.25rem;
+}
+
+.legal-header h1 {
+  max-width: 22ch;
+  font-size: clamp(2.5rem, 5vw, 4.3rem);
+}
+
+.legal-updated {
+  margin-block-start: 1rem;
+  color: var(--ink-soft);
+  font-size: 0.9rem;
+}
+
+.legal-sections {
+  display: grid;
+  gap: 1rem;
+}
+
+.legal-section {
+  padding: clamp(1.25rem, 3vw, 2rem);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--surface);
+}
+
+.legal-section h2,
+.legal-contact h2 {
+  margin-block-end: 0.65rem;
+  font-size: clamp(1.3rem, 2.5vw, 1.7rem);
+}
+
+.legal-section p,
+.legal-section li {
+  color: var(--ink-soft);
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+
+.legal-section p + p,
+.legal-section p + ul,
+.legal-section ul + p {
+  margin-block-start: 0.7rem;
+}
+
+.legal-section ul {
+  display: grid;
+  gap: 0.5rem;
+  margin-block-start: 0.7rem;
+  padding-inline-start: 1.2rem;
+  list-style: disc;
+}
+
+.legal-contact {
+  margin-block-start: 1rem;
+}
+
+.legal-contact > p {
+  color: var(--ink-soft);
+}
+
+.legal-contact-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.25rem;
+  margin-block-start: 1rem;
+}
+
+.legal-secondary-link {
+  flex-basis: 100%;
+}
+
 .btn {
   display: inline-flex;
   align-items: center;

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import Link from "next/link";
 import "@fontsource-variable/bricolage-grotesque";
 import "@fontsource-variable/instrument-sans";
 import "./globals.css";
@@ -37,7 +38,18 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
             <footer className="site-footer">
               <div className="shell footer-row">
                 <span className="footer-brand">LocalHands</span>
-                <p>{messages.footer.note}</p>
+                <div className="footer-copy">
+                  <p>{messages.footer.note}</p>
+                  <nav
+                    className="footer-legal-links"
+                    aria-label={messages.footer.legalNav}
+                  >
+                    <Link href="/privacy">{messages.footer.privacy}</Link>
+                    <Link href="/data-deletion">
+                      {messages.footer.dataDeletion}
+                    </Link>
+                  </nav>
+                </div>
               </div>
             </footer>
           </AuthProvider>

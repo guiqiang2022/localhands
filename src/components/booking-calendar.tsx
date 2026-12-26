@@ -41,10 +41,19 @@ export function BookingCalendar({
   providerId,
   serviceId,
   origin,
+  onTimeSelected,
+  actionLabel,
+  busy = false,
 }: {
   providerId: string;
   serviceId: string;
   origin?: string;
+  onTimeSelected?: (selection: {
+    date: string;
+    period: Period;
+  }) => void | Promise<void>;
+  actionLabel?: string;
+  busy?: boolean;
 }) {
   const { locale, t } = useI18n();
   const [requestedMonth, setRequestedMonth] = useState<string | null>(null);
@@ -284,11 +293,20 @@ export function BookingCalendar({
             {selectedText ?? t.calendar.selectedEmpty}
           </p>
         </div>
-        {bookHref && (
+        {onTimeSelected && selected ? (
+          <button
+            type="button"
+            className="btn btn-primary"
+            disabled={busy}
+            onClick={() => void onTimeSelected(selected)}
+          >
+            {actionLabel ?? t.calendar.continue}
+          </button>
+        ) : bookHref ? (
           <Link href={bookHref} className="btn btn-primary">
             {t.calendar.continue}
           </Link>
-        )}
+        ) : null}
       </div>
     </div>
   );

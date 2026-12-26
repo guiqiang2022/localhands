@@ -371,6 +371,17 @@ export const en = {
     arrivalPending: "Not confirmed yet",
     cancelBooking: "Cancel booking",
     cancelling: "Cancelling…",
+    changeTime: "Change date or time",
+    rescheduleHint:
+      "Choose a new available date and time. Your provider will get an update email; a confirmed booking will need their confirmation again.",
+    rescheduleAction: "Move booking to this time",
+    rescheduling: "Moving booking…",
+    rescheduleUnavailable:
+      "That time is no longer available. Choose another date or time.",
+    cancelConfirm:
+      "Cancel this booking? Your provider will be notified by email. This can't be undone.",
+    confirmCancel: "Yes, cancel booking",
+    keepBooking: "Keep booking",
     confirmArrival: "Confirm arrival",
     confirming: "Confirming…",
     declining: "Declining…",

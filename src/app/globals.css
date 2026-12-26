@@ -2737,6 +2737,51 @@ img {
   justify-items: start;
 }
 
+.booker-booking-actions {
+  display: grid;
+  gap: 0.75rem;
+  width: 100%;
+  justify-items: start;
+}
+
+.booking-reschedule {
+  display: grid;
+  gap: 0.65rem;
+  width: 100%;
+  justify-items: start;
+}
+
+.booking-reschedule-panel {
+  display: grid;
+  gap: 0.65rem;
+  width: 100%;
+}
+
+.booking-reschedule-panel .calendar-card {
+  width: 100%;
+}
+
+.cancel-confirmation {
+  display: grid;
+  gap: 0.6rem;
+  max-width: 36rem;
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 14px;
+  background: var(--paper);
+}
+
+.cancel-confirmation p {
+  color: var(--ink-soft);
+  line-height: 1.55;
+}
+
+.cancel-confirmation-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
 .arrival-form {
   display: grid;
   gap: 0.4rem;

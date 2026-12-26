@@ -5,6 +5,7 @@ import { ApiClientError, apiRequest } from "@/lib/client/api";
 import type { BookingView } from "@/lib/server/bookings";
 import { useAuth } from "./auth-provider";
 import { useI18n } from "./i18n-provider";
+import { RescheduleBooking } from "./reschedule-booking";
 
 export function BookingActions({
   booking,
@@ -19,8 +20,12 @@ export function BookingActions({
   const { getIdToken } = useAuth();
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [confirmingCancel, setConfirmingCancel] = useState(false);
 
-  async function run(action: string, extra: Record<string, string> = {}) {
+  async function run(
+    action: string,
+    extra: Record<string, string> = {},
+  ): Promise<boolean> {
     setBusy(action);
     setError(null);
     try {
@@ -31,6 +36,7 @@ export function BookingActions({
         body: { action, ...extra },
       });
       onChanged();
+      return true;
     } catch (caught) {
       if (caught instanceof ApiClientError) {
         if (caught.code === "UNAUTHENTICATED") {
@@ -47,25 +53,58 @@ export function BookingActions({
       } else {
         setError(t.dashboard.actionError);
       }
+      return false;
     } finally {
       setBusy(null);
     }
   }
 
   if (role === "booker") {
-    if (!booking.canCancel) return null;
+    if (!booking.canCancel && !booking.canReschedule) return null;
     return (
-      <div className="booking-actions">
-        <button
-          type="button"
-          className="btn btn-danger btn-small"
-          disabled={busy !== null}
-          onClick={() => void run("cancel")}
-        >
-          {busy === "cancel"
-            ? t.dashboard.cancelling
-            : t.dashboard.cancelBooking}
-        </button>
+      <div className="booker-booking-actions">
+        {booking.canReschedule && (
+          <RescheduleBooking booking={booking} onChanged={onChanged} />
+        )}
+        {booking.canCancel &&
+          (confirmingCancel ? (
+            <div className="cancel-confirmation" role="group">
+              <p>{t.dashboard.cancelConfirm}</p>
+              <div className="cancel-confirmation-actions">
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-small"
+                  disabled={busy !== null}
+                  onClick={() => setConfirmingCancel(false)}
+                >
+                  {t.dashboard.keepBooking}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-danger btn-small"
+                  disabled={busy !== null}
+                  onClick={() => {
+                    void (async () => {
+                      if (await run("cancel")) setConfirmingCancel(false);
+                    })();
+                  }}
+                >
+                  {busy === "cancel"
+                    ? t.dashboard.cancelling
+                    : t.dashboard.confirmCancel}
+                </button>
+              </div>
+            </div>
+          ) : (
+            <button
+              type="button"
+              className="btn btn-danger btn-small"
+              disabled={busy !== null}
+              onClick={() => setConfirmingCancel(true)}
+            >
+              {t.dashboard.cancelBooking}
+            </button>
+          ))}
         {error && (
           <p className="form-error" role="alert">
             {error}

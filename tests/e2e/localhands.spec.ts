@@ -486,6 +486,157 @@ test("complete neighbourhood booking, confirmation, notification and review jour
     "already have a booking",
   );
 
+  // The booker can move a confirmed booking to another available slot.
+  await bookerPage.goto(`${APP_URL}/dashboard?view=booker`);
+  const rescheduledCard = bookerPage
+    .locator(".booking-card")
+    .filter({ hasText: bookingId });
+  await expect(rescheduledCard.locator(".status-badge")).toHaveText("Confirmed");
+  await rescheduledCard
+    .getByRole("button", { name: "Change date or time" })
+    .click();
+  const reschedulePanel = rescheduledCard.locator(
+    ".booking-reschedule-panel",
+  );
+  await expect(reschedulePanel.locator(".calendar-grid")).toBeVisible();
+  const rescheduledDate = nextWeekday(3);
+  expect(rescheduledDate).not.toBe(bookingDate);
+  let rescheduleSelected = false;
+  for (let attempt = 0; attempt < 4 && !rescheduleSelected; attempt += 1) {
+    const available = reschedulePanel.locator(
+      `[data-date="${rescheduledDate}"] .calendar-period-available`,
+    );
+    if ((await available.count()) > 0) {
+      await available.first().click();
+      rescheduleSelected = true;
+      break;
+    }
+    const heading = reschedulePanel.locator(".calendar-head h3");
+    const month = await heading.innerText();
+    await reschedulePanel
+      .getByRole("button", { name: "Next month" })
+      .click();
+    await expect(heading).not.toHaveText(month);
+  }
+  expect(rescheduleSelected).toBe(true);
+  await reschedulePanel
+    .getByRole("button", { name: "Move booking to this time" })
+    .click();
+  await expect(
+    rescheduledCard.locator(".status-badge"),
+  ).toHaveText("Waiting for confirmation");
+  await expect(reschedulePanel).toHaveCount(0);
+  const rescheduledData = (
+    await e2eDb.collection("bookings").doc(bookingId).get()
+  ).data();
+  expect(rescheduledData).toMatchObject({
+    date: rescheduledDate,
+    period: "afternoon",
+    status: "pending",
+    arrivalTime: null,
+  });
+  expect(
+    (await e2eDb.collection("slotLocks").doc(`${providerUser.uid}__${bookingDate}__afternoon`).get()).exists,
+  ).toBe(false);
+  expect(
+    (await e2eDb.collection("slotLocks").doc(`${providerUser.uid}__${rescheduledDate}__afternoon`).get()).data()?.bookingId,
+  ).toBe(bookingId);
+  await expect
+    .poll(async () => (await getOutbox(bookingId)).map((mail) => mail.kind), {
+      timeout: 30_000,
+    })
+    .toContain("booking-rescheduled");
+  const rescheduledMail = (await getOutbox(bookingId)).find(
+    (mail) => mail.kind === "booking-rescheduled",
+  );
+  expect(rescheduledMail?.to).toBe(PROVIDER_EMAIL);
+  expect(rescheduledMail?.text).toContain("Home cleaning");
+  expect(rescheduledMail?.text).toContain("Alex Booker");
+  expect(rescheduledMail?.text).toContain("previously confirmed");
+
+  // The provider reviews the new time and confirms it again.
+  await providerPage.goto(`${APP_URL}/dashboard?view=provider`);
+  const rescheduledProviderCard = providerPage.locator(".booking-card").first();
+  await expect(
+    rescheduledProviderCard.locator(".status-badge"),
+  ).toHaveText("Waiting for your confirmation");
+  const newArrival = rescheduledProviderCard.locator(
+    'select[name="arrivalTime"]',
+  );
+  const newArrivalValue = await newArrival.locator("option").first().getAttribute("value");
+  await newArrival.selectOption(newArrivalValue!);
+  await rescheduledProviderCard
+    .getByRole("button", { name: "Confirm arrival" })
+    .click();
+  await expect(
+    rescheduledProviderCard.locator(".status-badge"),
+  ).toHaveText("Confirmed");
+  await expect
+    .poll(
+      async () =>
+        (await getOutbox(bookingId)).filter(
+          (mail) => mail.kind === "booking-confirmed",
+        ).length,
+      { timeout: 30_000 },
+    )
+    .toBe(2);
+
+  // Cancelling a confirmed booking requires an explicit second confirmation.
+  await bookerPage.goto(`${APP_URL}/dashboard?view=booker`);
+  const cancellableCard = bookerPage
+    .locator(".booking-card")
+    .filter({ hasText: bookingId });
+  await expect(cancellableCard.locator(".status-badge")).toHaveText("Confirmed");
+  await cancellableCard
+    .getByRole("button", { name: "Cancel booking" })
+    .click();
+  await expect(
+    cancellableCard.locator(".cancel-confirmation"),
+  ).toContainText("This can't be undone");
+  await cancellableCard
+    .getByRole("button", { name: "Keep booking" })
+    .click();
+  await expect(cancellableCard.locator(".cancel-confirmation")).toHaveCount(0);
+  await expect(cancellableCard.locator(".status-badge")).toHaveText("Confirmed");
+  expect(
+    (await getOutbox(bookingId)).some(
+      (mail) => mail.kind === "booking-cancelled",
+    ),
+  ).toBe(false);
+  await cancellableCard
+    .getByRole("button", { name: "Cancel booking" })
+    .click();
+  await cancellableCard
+    .getByRole("button", { name: "Yes, cancel booking" })
+    .click();
+  await expect(cancellableCard.locator(".status-badge")).toHaveText("Cancelled");
+  expect(
+    (await e2eDb.collection("bookings").doc(bookingId).get()).data(),
+  ).toMatchObject({
+    status: "cancelled",
+    arrivalTime: null,
+    date: rescheduledDate,
+    period: "afternoon",
+  });
+  expect(
+    (await e2eDb.collection("slotLocks").doc(`${providerUser.uid}__${rescheduledDate}__afternoon`).get()).exists,
+  ).toBe(false);
+  expect(
+    (await e2eDb.collection("bookerLocks").doc(`${bookerUser.uid}__${rescheduledDate}__afternoon`).get()).exists,
+  ).toBe(false);
+  await expect
+    .poll(async () => (await getOutbox(bookingId)).map((mail) => mail.kind), {
+      timeout: 30_000,
+    })
+    .toContain("booking-cancelled");
+  const cancelledMail = (await getOutbox(bookingId)).find(
+    (mail) => mail.kind === "booking-cancelled",
+  );
+  expect(cancelledMail?.to).toBe(PROVIDER_EMAIL);
+  expect(cancelledMail?.text).toContain("Home cleaning");
+  expect(cancelledMail?.text).toContain("Alex Booker");
+  expect(cancelledMail?.text).toContain("released");
+
   // A past confirmed booking is reviewable: choose a star rating, text, and one photo.
   const pastBookingId = await seedPastConfirmedBooking({
     providerId: providerUser.uid,

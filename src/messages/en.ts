@@ -40,6 +40,7 @@ export const en = {
     intro:
       "Use Google or email to book help or offer your skills — or continue as a guest to book.",
     google: "Continue with Google",
+    facebook: "Continue with Facebook",
     apple: "Continue with Apple",
     opening: "Signing you in…",
     error: "We couldn't sign you in. Please try again.",

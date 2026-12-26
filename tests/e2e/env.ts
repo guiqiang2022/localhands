@@ -8,6 +8,7 @@ export const OTHER_BOOKER_EMAIL = "jordan.e2e@example.com";
 
 export const E2E_ENV: Record<string, string> = {
   NEXT_PUBLIC_USE_EMULATORS: "1",
+  NEXT_PUBLIC_FACEBOOK_LOGIN_ENABLED: "1",
   NEXT_PUBLIC_FIREBASE_API_KEY: "demo-api-key",
   NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN: `${PROJECT_ID}.firebaseapp.com`,
   NEXT_PUBLIC_FIREBASE_PROJECT_ID: PROJECT_ID,

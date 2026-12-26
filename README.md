@@ -14,7 +14,7 @@ LocalHands 是一个中英文双语的邻里服务预订平台：服务提供者
 
 ## 已实现的功能
 
-- 登录入口：Google、邮箱/密码登录与注册、匿名登录（“以访客身份继续”）；Apple 登录 UI 暂时隐藏，代码保留 provider 支持。匿名账号可搜索、预订、查看自己的预订并评价，但不能发布服务；点击发布/提供者入口会提示“请重新登录后发布服务”，服务端 `PUT /api/provider/profile` 也会以 `403 RELOGIN_REQUIRED` 拒绝匿名令牌。
+- 登录入口：Google、邮箱/密码登录与注册、匿名登录（“以访客身份继续”）；Facebook 登录代码已接入，由默认关闭的 `NEXT_PUBLIC_FACEBOOK_LOGIN_ENABLED` 控制，配置完成前不显示按钮；Apple 登录 UI 暂时隐藏，代码保留 provider 支持。匿名账号可搜索、预订、查看自己的预订并评价，但不能发布服务；点击发布/提供者入口会提示“请重新登录后发布服务”，服务端 `PUT /api/provider/profile` 也会以 `403 RELOGIN_REQUIRED` 拒绝匿名令牌。
 - 提供者：一个账号发布 1–10 项服务。所有服务共用一个工作起点；每项服务独立设置类别/自定义类别、标题、描述、价格、作品照片、1–100 km 服务半径、工作日/周末可预约时间与评分。
 - 预订者：按地址/邮编、距离与关键词搜索；每条结果是具体服务，同时满足“搜索半径”和该服务的半径，按直线距离升序，显示服务内容、价格、该服务的平均评分与评价数。
 - 从搜索结果进入提供者页时直接展示所点服务的照片、描述、价格、评分和日历，该提供者的其他服务默认折叠在“查看其他服务”入口中；直达提供者页仍显示完整服务列表。
@@ -23,6 +23,7 @@ LocalHands 是一个中英文双语的邻里服务预订平台：服务提供者
 - 提供者确认到达时间、预订者取消、提供者拒绝；取消/拒绝释放锁。已确认是终态。
 - 新预订邮件给提供者，包含预订者姓名、电话、门牌号/单元、服务地址；预订者还可选择附上一张工作对象照片，邮件会提示有照片并引导到仪表盘查看；确认后邮件给预订者，包含确认到达时间；两封邮件都提示线下付款。
 - 已确认且服务时段结束后的预订可评价：1–5 星必填，文字可选、一张成果照片可选；只有评分也合法；每单只能评价一次，并只更新该预订所选服务的评分聚合。若预订有工作对象照片且评价有成果照片，公开评价会并排展示“之前 / 之后”对比。
+- 提交评价时默认勾选“同时分享到 Facebook”，可取消；评价保存成功后自动打开 Facebook 分享窗口，由用户确认或取消，分享链接只指向公开的提供者服务评价页面。该流程不需要 Facebook 登录授权或发布权限。
 - JPEG/PNG/WebP 上传经服务端魔数、类型、大小检查（原始文件 ≤5 MB，像素数 ≤4000 万）；每个新上传图片在写入 Storage 前由 sharp 自动旋转、去除 EXIF/GPS 等元数据并统一压缩为 **WebP ≤1 MB**（提供者作品图、预订工作对象照片、评价成果照及前照副本均包含）。旧 jpg/png/webp 对象保留并继续读取。原始预订照片只允许预订双方经鉴权接口查看，评价发布后公开评价只通过检查评价文档存在性的路由读取图片。
 - 所有 UI、表单错误、状态、日期与邮件均支持 English / 简体中文；首次访问按 `Accept-Language` 自动选择，手动切换写入 cookie。
 - Firestore 与 Storage 安全规则默认拒绝所有客户端直连；业务数据只通过 `/api/*`（Admin SDK）访问，公开响应使用字段白名单。
@@ -181,13 +182,13 @@ firebase emulators:exec --only auth,firestore,storage,functions --project demo-l
 
 ## 启用真实服务（生产上线前）
 
-以下为生产环境配置记录。Firebase 项目、Google 登录、邮箱/密码登录、匿名登录、Firestore/Storage 规则、Google Geocoding、App Hosting 已配置；Apple 登录入口暂时隐藏，Resend/邮件函数仍未完成：
+以下为生产环境配置记录。Firebase 项目、Google 登录、邮箱/密码登录、匿名登录、Firestore/Storage 规则、Google Geocoding、Resend 邮件函数与 App Hosting 已配置；Apple 登录入口暂时隐藏，Facebook 登录代码已接入但默认关闭，需按 [Facebook 配置步骤](docs/facebook-integration-setup.md) 完成 Meta 和 Firebase 控制台设置后开启：
 
 1. **Firebase 项目**：`.firebaserc` 指向 `localhands-70f5a`。给项目启用 Blaze 计划（App Hosting 必需）并启用 Authentication。
-2. **登录方式**：在 Firebase Console → Authentication → Sign-in method 启用 Google、Email/Password、Anonymous；给 App Hosting 域名与 `localhost` 加入 Authorized domains。Apple 登录入口暂时不显示，等付费 Apple Developer 账号配置好 Service ID / Team ID / Key ID / 私钥后，再恢复 `sign-in/page.tsx` 中的 Apple 按钮。
+2. **登录方式**：在 Firebase Console → Authentication → Sign-in method 启用 Google、Email/Password、Anonymous；给 App Hosting 域名与 `localhost` 加入 Authorized domains。Facebook 需要 Meta 应用和 Firebase Facebook provider，回调地址为 `https://localhands-70f5a.firebaseapp.com/__/auth/handler`；完成后把 `apphosting.yaml` 的 `NEXT_PUBLIC_FACEBOOK_LOGIN_ENABLED` 改为 `"1"` 并重新发布。Apple 登录入口暂时不显示，等付费 Apple Developer 账号配置好 Service ID / Team ID / Key ID / 私钥后再恢复。
 3. **Web SDK 配置**：把真实 `NEXT_PUBLIC_FIREBASE_*` 写入 App Hosting 环境或 `web-app/.env.local`；`NEXT_PUBLIC_USE_EMULATORS=0`。
 4. **地址 → 坐标**：启用 Google Maps Geocoding API，设置 `GEOCODER_MODE=google`、`GOOGLE_MAPS_API_KEY`（建议限制为该 API），保持 `APP_COUNTRY=CA` 或改成目标国家。
-5. **邮件**：创建 Resend 账号和 API Key；`firebase functions:secrets:set RESEND_API_KEY`。为 Functions 配置 `MAIL_FROM`（已验证的发件域）、`APP_BASE_URL`（真实 https 站点）、`MAIL_MODE=resend`。
+5. **邮件**：Resend API Key 已通过 Secret Manager 的 `RESEND_API_KEY` 绑定到 `mailBookingCreated` / `mailBookingConfirmed`；Functions 使用已验证的发件域 `bookings@localhands.app`、`APP_BASE_URL=https://localhands.app`、`MAIL_MODE=resend`。
 6. **App Hosting**：GitHub 后端 `localhands-1` 已连接 `guiqiang2022/localhands` 的 `main` 分支，根目录 `/`，站点为 `https://localhands.app`（默认地址 `https://localhands-1--localhands-70f5a.us-central1.hosted.app` 也可访问）。生产环境变量与 Secret 引用已写入 [apphosting.yaml](apphosting.yaml)。本地 CLI 配置的 `firebase.json` `apphosting.rootDir` 为 `/web-app`、`backendId` 为 `localhands-1`。Secret 授权示例：
 
    ```powershell

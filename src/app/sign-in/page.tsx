@@ -41,6 +41,24 @@ function GoogleMark() {
   );
 }
 
+function FacebookMark() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      width="20"
+      height="20"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <circle cx="12" cy="12" r="12" fill="#1877F2" />
+      <path
+        fill="#fff"
+        d="M16.67 15.47 17.2 12h-3.3V9.75c0-.95.46-1.87 1.93-1.87h1.5V4.76s-1.36-.23-2.65-.23c-2.7 0-4.47 1.64-4.47 4.61V12H7.13v3.47h3.08v8.38a12.2 12.2 0 0 0 3.74 0v-8.38h2.72Z"
+      />
+    </svg>
+  );
+}
+
 function SignInLoading() {
   const { t } = useI18n();
   return (
@@ -77,6 +95,7 @@ function SignInView() {
     user,
     loading,
     signInWithGoogle,
+    signInWithFacebook,
     signInWithEmail,
     signUpWithEmail,
     signInAnonymously,
@@ -185,6 +204,19 @@ function SignInView() {
               {pending === "google" ? t.auth.opening : t.auth.google}
             </span>
           </button>
+          {process.env.NEXT_PUBLIC_FACEBOOK_LOGIN_ENABLED === "1" && (
+            <button
+              type="button"
+              className="auth-provider-button"
+              onClick={() => void run("facebook", signInWithFacebook)}
+              disabled={pending !== null}
+            >
+              <FacebookMark />
+              <span>
+                {pending === "facebook" ? t.auth.opening : t.auth.facebook}
+              </span>
+            </button>
+          )}
         </div>
         <div className="auth-divider" role="separator" aria-label={t.auth.or}>
           <span>{t.auth.or}</span>

@@ -272,7 +272,10 @@ test("complete neighbourhood booking, confirmation, notification and review jour
   await bookerPage
     .getByRole("link", { name: "Sign in to continue" })
     .click();
-  await expect(bookerPage.locator(".auth-provider-button")).toHaveCount(1);
+  await expect(bookerPage.locator(".auth-provider-button")).toHaveCount(2);
+  await expect(
+    bookerPage.getByRole("button", { name: "Continue with Facebook" }),
+  ).toBeVisible();
   await expect(
     bookerPage.getByRole("button", { name: /Apple/ }),
   ).toHaveCount(0);

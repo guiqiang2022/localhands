@@ -28,6 +28,11 @@ env:
   - variable: NEXT_PUBLIC_USE_EMULATORS
     value: "0"
     availability: [BUILD, RUNTIME]
+  # Keep off until the Meta app and Firebase Facebook provider are configured
+  # (see docs/facebook-integration-setup.md). Set to "1" and redeploy to enable.
+  - variable: NEXT_PUBLIC_FACEBOOK_LOGIN_ENABLED
+    value: "0"
+    availability: [BUILD, RUNTIME]
 
   # Server-side runtime configuration.
   - variable: FIREBASE_PROJECT_ID

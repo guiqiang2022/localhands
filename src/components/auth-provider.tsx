@@ -3,6 +3,7 @@
 import {
   createUserWithEmailAndPassword,
   deleteUser,
+  FacebookAuthProvider,
   GoogleAuthProvider,
   OAuthProvider,
   onAuthStateChanged,
@@ -32,6 +33,7 @@ interface AuthContextValue {
   authRevision: number;
   getIdToken: (forceRefresh?: boolean) => Promise<string>;
   signInWithGoogle: () => Promise<void>;
+  signInWithFacebook: () => Promise<void>;
   signInWithApple: () => Promise<void>;
   signInWithEmail: (email: string, password: string) => Promise<void>;
   signUpWithEmail: (email: string, password: string) => Promise<void>;
@@ -75,6 +77,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signInWithGoogle = useCallback(async () => {
     await signInWithPopup(getFirebaseAuth(), new GoogleAuthProvider());
+  }, []);
+
+  const signInWithFacebook = useCallback(async () => {
+    const provider = new FacebookAuthProvider();
+    provider.addScope("email");
+    await signInWithPopup(getFirebaseAuth(), provider);
   }, []);
 
   const signInWithApple = useCallback(async () => {
@@ -131,6 +139,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       loading,
       getIdToken,
       signInWithGoogle,
+      signInWithFacebook,
       signInWithApple,
       signInWithEmail,
       signUpWithEmail,
@@ -143,6 +152,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       loading,
       getIdToken,
       signInWithGoogle,
+      signInWithFacebook,
       signInWithApple,
       signInWithEmail,
       signUpWithEmail,

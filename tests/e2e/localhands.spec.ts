@@ -587,25 +587,35 @@ test("complete neighbourhood booking, confirmation, notification and review jour
     .locator(".booking-card")
     .filter({ hasText: bookingId });
   await expect(cancellableCard.locator(".status-badge")).toHaveText("Confirmed");
-  await cancellableCard
-    .getByRole("button", { name: "Cancel booking" })
-    .click();
-  await expect(
-    cancellableCard.locator(".cancel-confirmation"),
-  ).toContainText("This can't be undone");
-  await cancellableCard
-    .getByRole("button", { name: "Keep booking" })
-    .click();
+  const cancelTrigger = cancellableCard.getByRole("button", {
+    name: "Cancel booking",
+    exact: true,
+  });
+  await cancelTrigger.focus();
+  await bookerPage.keyboard.press("Enter");
+  const cancelConfirmation = cancellableCard.locator(".cancel-confirmation");
+  await expect(cancelConfirmation).toContainText("This can't be undone");
+  await expect(cancelConfirmation).toHaveAttribute("role", "alertdialog");
+  await expect(cancelConfirmation).toHaveAttribute(
+    "aria-labelledby",
+    `cancel-title-${bookingId}`,
+  );
+  await expect(cancelTrigger).toHaveAttribute("aria-expanded", "true");
+  const keepBooking = cancellableCard.getByRole("button", {
+    name: "Keep booking",
+  });
+  await expect(keepBooking).toBeFocused();
+  await keepBooking.press("Enter");
   await expect(cancellableCard.locator(".cancel-confirmation")).toHaveCount(0);
+  await expect(cancelTrigger).toHaveAttribute("aria-expanded", "false");
+  await expect(cancelTrigger).toBeFocused();
   await expect(cancellableCard.locator(".status-badge")).toHaveText("Confirmed");
   expect(
     (await getOutbox(bookingId)).some(
       (mail) => mail.kind === "booking-cancelled",
     ),
   ).toBe(false);
-  await cancellableCard
-    .getByRole("button", { name: "Cancel booking" })
-    .click();
+  await cancelTrigger.click();
   await cancellableCard
     .getByRole("button", { name: "Yes, cancel booking" })
     .click();

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ApiClientError, apiRequest } from "@/lib/client/api";
 import type { BookingView } from "@/lib/server/bookings";
 import { useAuth } from "./auth-provider";
@@ -21,6 +21,18 @@ export function BookingActions({
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [confirmingCancel, setConfirmingCancel] = useState(false);
+  const cancelTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const keepBookingRef = useRef<HTMLButtonElement | null>(null);
+  const wasConfirmingCancel = useRef(false);
+
+  useEffect(() => {
+    if (confirmingCancel) {
+      keepBookingRef.current?.focus();
+    } else if (wasConfirmingCancel.current) {
+      cancelTriggerRef.current?.focus();
+    }
+    wasConfirmingCancel.current = confirmingCancel;
+  }, [confirmingCancel]);
 
   async function run(
     action: string,
@@ -66,45 +78,58 @@ export function BookingActions({
         {booking.canReschedule && (
           <RescheduleBooking booking={booking} onChanged={onChanged} />
         )}
-        {booking.canCancel &&
-          (confirmingCancel ? (
-            <div className="cancel-confirmation" role="group">
-              <p>{t.dashboard.cancelConfirm}</p>
-              <div className="cancel-confirmation-actions">
-                <button
-                  type="button"
-                  className="btn btn-secondary btn-small"
-                  disabled={busy !== null}
-                  onClick={() => setConfirmingCancel(false)}
-                >
-                  {t.dashboard.keepBooking}
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-danger btn-small"
-                  disabled={busy !== null}
-                  onClick={() => {
-                    void (async () => {
-                      if (await run("cancel")) setConfirmingCancel(false);
-                    })();
-                  }}
-                >
-                  {busy === "cancel"
-                    ? t.dashboard.cancelling
-                    : t.dashboard.confirmCancel}
-                </button>
-              </div>
-            </div>
-          ) : (
+        {booking.canCancel && (
+          <>
             <button
+              ref={cancelTriggerRef}
               type="button"
               className="btn btn-danger btn-small"
               disabled={busy !== null}
+              aria-expanded={confirmingCancel}
+              aria-controls={`cancel-panel-${booking.id}`}
               onClick={() => setConfirmingCancel(true)}
             >
               {t.dashboard.cancelBooking}
             </button>
-          ))}
+            {confirmingCancel && (
+              <div
+                id={`cancel-panel-${booking.id}`}
+                className="cancel-confirmation"
+                role="alertdialog"
+                aria-labelledby={`cancel-title-${booking.id}`}
+              >
+                <p id={`cancel-title-${booking.id}`}>
+                  {t.dashboard.cancelConfirm}
+                </p>
+                <div className="cancel-confirmation-actions">
+                  <button
+                    ref={keepBookingRef}
+                    type="button"
+                    className="btn btn-secondary btn-small"
+                    disabled={busy !== null}
+                    onClick={() => setConfirmingCancel(false)}
+                  >
+                    {t.dashboard.keepBooking}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-danger btn-small"
+                    disabled={busy !== null}
+                    onClick={() => {
+                      void (async () => {
+                        if (await run("cancel")) setConfirmingCancel(false);
+                      })();
+                    }}
+                  >
+                    {busy === "cancel"
+                      ? t.dashboard.cancelling
+                      : t.dashboard.confirmCancel}
+                  </button>
+                </div>
+              </div>
+            )}
+          </>
+        )}
         {error && (
           <p className="form-error" role="alert">
             {error}

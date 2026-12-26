@@ -123,7 +123,7 @@ Invoke-RestMethod -Method Post -ContentType "application/json" -Body $body `
 
 ### 本地 Outbox 邮件
 
-`MAIL_MODE=outbox` 时，Cloud Functions 不调用 Resend，而是在 Firestore `mailOutbox` 写入包含 `kind`、`bookingId`、`to`、`subject`、`html`、`text`、`createdAt` 的文档，供本地/自动测试断言。生产使用 Resend HTTP API + Secret Manager。
+`MAIL_MODE=outbox` 时，Cloud Functions 不调用 Resend，而是在 Firestore `mailOutbox` 写入包含 `kind`、`bookingId`、`to`、`subject`、`html`、`text`、`createdAt`（有通知序号时还有 `noticeSeq`）的文档，供本地/自动测试断言。生产使用 Resend HTTP API + Secret Manager。
 
 ## 测试与验证
 
@@ -171,7 +171,7 @@ firebase emulators:exec --only auth,firestore,storage,functions --project demo-l
 
 - 默认市场：`APP_TIMEZONE=America/Toronto`、`APP_COUNTRY=CA`、币种 `CAD`。时区只影响日期/时段判断，日期以 `YYYY-MM-DD` 字符串保存。
 - 上午 `[08:00,12:00)`、下午 `[13:00,18:00)`；到达时间 30 分钟格点；当天到达候选时间需至少提前 `BOOKING_LEAD_MINUTES`（默认 60）分钟。
-- 提供者确认/拒绝只能在预约时段结束前；预订者只能在时段开始前取消；同一提供者同一日期+时段只能有一个 pending/confirmed 预订（提供者锁跨服务共享 + 预订者锁）。
+- 提供者确认/拒绝只能在预约时段结束前；预订者可在原时段开始前改期待确认/已确认预订（已确认改期后回到待确认并需重新选择到达时间确认），也可在开始前取消待确认/已确认预订（界面需二次确认）；同一提供者同一日期+时段只能有一个 pending/confirmed 预订（提供者锁跨服务共享 + 预订者锁）。
 - 评价：仅该单预订者、仅 `confirmed` 且所订时段结束后可提交；评分必填整数 1–5；评论 ≤1000 字；最多 1 张成果照片、每张 ≤5 MB；每单仅一次；评分/评价数按服务独立统计。旧评价若历史数据已有 2–3 张照片仍全部显示。
 - 公开 API 永不返回提供者邮箱、精确地址/坐标、手机号或预订联系方式。距离是直线距离（km），按 0.1 km 显示；v1 只保证不直出地址/坐标，不承诺抗距离三角定位。
 - Firestore 规则与 Storage 规则全部拒绝客户端直连；上传和图片读取都走服务端 Route Handler：`/api/images/...` 只服务提供者作品图，评价图片经 `/api/reviews/[id]/photo`（评价文档存在才可读），预订原图经需要登录且仅预订者/提供者可见的 `/api/bookings/[id]/photo`。
@@ -179,7 +179,7 @@ firebase emulators:exec --only auth,firestore,storage,functions --project demo-l
 - 登录后会把当前 UI 语言写回 `users.locale`；手动切换会同时同步 `users` 与已有的 `providers` 记录，预订创建邮件按提供者当前语言发送，确认邮件按预订者当前语言发送。
 - 登录后的 `next` 跳转只接受同源相对路径，拒绝协议相对 URL、反斜杠与其编码变体，避免开放重定向。
 - 服务端从已验证 ID token 的 `firebase.sign_in_provider === "anonymous"` 识别匿名账号；匿名令牌仍可通过普通 `requireUser` 预订/评价，但 `PUT /api/provider/profile` 使用 `requireNonAnonymousUser` 并在读取上传前返回 `403 RELOGIN_REQUIRED`。
-- 无线上支付、退款、抽成；无管理后台、聊天、身份审核；已确认预订不支持改期/取消。完整范围见设计文档。
+- 无线上支付、退款、抽成；无管理后台、聊天、身份审核。预订者可在开始前改期或取消待确认/已确认预订；已取消不可恢复。完整范围见设计文档。
 
 ## 启用真实服务（生产上线前）
 
@@ -189,7 +189,7 @@ firebase emulators:exec --only auth,firestore,storage,functions --project demo-l
 2. **登录方式**：在 Firebase Console → Authentication → Sign-in method 启用 Google、Email/Password、Anonymous；给 App Hosting 域名与 `localhost` 加入 Authorized domains。Facebook 需要 Meta 应用和 Firebase Facebook provider，回调地址为 `https://localhands-70f5a.firebaseapp.com/__/auth/handler`；完成后把 `apphosting.yaml` 的 `NEXT_PUBLIC_FACEBOOK_LOGIN_ENABLED` 改为 `"1"` 并重新发布。Apple 登录入口暂时不显示，等付费 Apple Developer 账号配置好 Service ID / Team ID / Key ID / 私钥后再恢复。
 3. **Web SDK 配置**：把真实 `NEXT_PUBLIC_FIREBASE_*` 写入 App Hosting 环境或 `web-app/.env.local`；`NEXT_PUBLIC_USE_EMULATORS=0`。
 4. **地址 → 坐标**：启用 Google Maps Geocoding API，设置 `GEOCODER_MODE=google`、`GOOGLE_MAPS_API_KEY`（建议限制为该 API），保持 `APP_COUNTRY=CA` 或改成目标国家。
-5. **邮件**：Resend API Key 已通过 Secret Manager 的 `RESEND_API_KEY` 绑定到 `mailBookingCreated` / `mailBookingConfirmed`；Functions 使用已验证的发件域 `bookings@localhands.app`、`APP_BASE_URL=https://localhands.app`、`MAIL_MODE=resend`。
+5. **邮件**：Resend API Key 已通过 Secret Manager 的 `RESEND_API_KEY` 绑定到 `mailBookingCreated` / `mailBookingConfirmed` / `mailBookingProviderUpdate`；Functions 使用已验证的发件域 `bookings@localhands.app`、`APP_BASE_URL=https://localhands.app`、`MAIL_MODE=resend`。
 6. **App Hosting**：GitHub 后端 `localhands-1` 已连接 `guiqiang2022/localhands` 的 `main` 分支，根目录 `/`，站点为 `https://localhands.app`（默认地址 `https://localhands-1--localhands-70f5a.us-central1.hosted.app` 也可访问）。生产环境变量与 Secret 引用已写入 [apphosting.yaml](apphosting.yaml)。本地 CLI 配置的 `firebase.json` `apphosting.rootDir` 为 `/web-app`、`backendId` 为 `localhands-1`。Secret 授权示例：
 
    ```powershell
@@ -197,7 +197,7 @@ firebase emulators:exec --only auth,firestore,storage,functions --project demo-l
    firebase apphosting:secrets:grantaccess GOOGLE_MAPS_API_KEY --backend localhands-1
    ```
 
-7. **发布**：App Hosting 通过 GitHub `main` 推送自动发布；Functions 通过 `firebase deploy --only functions` 单独部署，目前 `mailBookingCreated` 与 `mailBookingConfirmed` 已部署并处于 `resend` 模式。
+7. **发布**：App Hosting 通过 GitHub `main` 推送自动发布；Functions 通过 `firebase deploy --only functions` 单独部署，`mailBookingCreated`、`mailBookingConfirmed` 与 `mailBookingProviderUpdate` 需一起部署并保持 `resend` 模式。
 
 ## 界面预览
 
@@ -228,7 +228,7 @@ firebase emulators:exec --only auth,firestore,storage,functions --project demo-l
 | `GET /api/search?address=&radiusKm=&q=` | 地址解析、双半径过滤、距离排序 |
 | `GET/POST /api/bookings` | 我的预订/收到的预订、按 `serviceId` 创建预订（事务双锁）；带照片时使用 multipart `photo`（单张 ≤5 MB，保存为 WebP ≤1 MB） |
 | `GET /api/bookings/[id]/photo` | 预订者或提供者读取订单的私有工作对象照片 |
-| `PATCH /api/bookings/[id]` | `confirm` / `decline` / `cancel` |
+| `PATCH /api/bookings/[id]` | `confirm` / `decline` / `cancel` / `reschedule`（`date` + `period`） |
 | `POST /api/bookings/[id]/review` | multipart 评分 + 可选点评 + 可选 1 张成果照片（压缩为 WebP ≤1 MB）；前照副本仅在成果照存在时公开 |
 | `GET /api/reviews/[id]/photo?kind=before\|result&index=0` | 已提交评价的公开照片（成果照或前照副本，经清洗） |
 | `GET /api/images/[...path]` | 提供者作品图白名单代理（不再直接服务评价或预订私有路径） |
@@ -240,5 +240,5 @@ firebase emulators:exec --only auth,firestore,storage,functions --project demo-l
 - `src/lib/server/`：Admin SDK、鉴权、搜索/提供者/预订/评价/存储服务
 - `src/messages/en.ts`、`zh.ts`：类型约束的双语字典
 - `tests/unit/`、`tests/integration/`、`tests/e2e/`：Vitest 单元、Emulator 集成、Playwright
-- `../functions/src/mail/`：中英文邮件模板、Resend/outbox；`../functions/src/index.ts`：Firestore 触发的两个 Cloud Functions
+- `../functions/src/mail/`：中英文邮件模板、Resend/outbox；`../functions/src/index.ts`：Firestore 触发的三个 Cloud Functions
 - `../firestore.rules`、`../storage.rules`：默认拒绝客户端直连

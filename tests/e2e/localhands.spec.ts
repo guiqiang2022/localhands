@@ -361,6 +361,9 @@ test("complete neighbourhood booking, confirmation, notification and review jour
       name: "Your bookings",
     }),
   ).toBeVisible();
+  await expect(
+    providerPage.getByRole("button", { name: /Requests for me/ }),
+  ).toBeVisible();
   const providerCard = providerPage.locator(".booking-card").first();
   await expect(providerCard).toBeVisible();
   await expect(providerCard).toContainText("Alex Booker");
@@ -440,6 +443,9 @@ test("complete neighbourhood booking, confirmation, notification and review jour
   // The booker sees the confirmed arrival time in their dashboard.
   await bookerPage.getByRole("link", { name: "View my bookings" }).click();
   await bookerPage.waitForURL("**/dashboard?view=booker");
+  await expect(
+    bookerPage.getByRole("button", { name: /Requests for me/ }),
+  ).toHaveCount(0);
   await expect(
     bookerPage.getByRole("heading", {
       level: 1,

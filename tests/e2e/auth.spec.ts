@@ -66,7 +66,13 @@ test("email registration, anonymous guest limit, and re-login to publish", async
   await page.waitForURL("**/dashboard");
   await expect(page.locator(".auth-chip")).toHaveText("Guest");
 
-  await page.getByRole("button", { name: /Requests for me/ }).click();
+  await expect(
+    page.getByRole("button", { name: /My bookings/ }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: /Requests for me/ }),
+  ).toHaveCount(0);
+  await page.goto(`${APP_URL}/dashboard?view=provider`);
   await expect(
     page.getByRole("heading", {
       name: "Sign in again to offer a service",

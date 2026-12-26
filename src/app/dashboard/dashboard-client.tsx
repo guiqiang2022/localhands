@@ -185,17 +185,19 @@ function SignedInDashboard({
             count: booked.length,
           })}
         </button>
-        <button
-          type="button"
-          className={`dashboard-tab${view === "provider" ? " is-active" : ""}`}
-          aria-pressed={view === "provider"}
-          onClick={() => setView("provider")}
-        >
-          {interpolate(t.dashboard.tabCount, {
-            label: t.dashboard.providerTab,
-            count: received.length,
-          })}
-        </button>
+        {isProvider && (
+          <button
+            type="button"
+            className={`dashboard-tab${view === "provider" ? " is-active" : ""}`}
+            aria-pressed={view === "provider"}
+            onClick={() => setView("provider")}
+          >
+            {interpolate(t.dashboard.tabCount, {
+              label: t.dashboard.providerTab,
+              count: received.length,
+            })}
+          </button>
+        )}
       </div>
 
       {loading && (

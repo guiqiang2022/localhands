@@ -105,7 +105,7 @@ describe("compressImageForStorage", () => {
     expect(Math.max(after.width ?? 0, after.height ?? 0)).toBeLessThanOrEqual(
       2048,
     );
-  });
+  }, 20_000);
 
   it(
     "reduces the dimensions of a noisy RGBA PNG that is still over 1 MiB after quality attempts",

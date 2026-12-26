@@ -9,6 +9,8 @@ LocalHands 的 Facebook 登录代码已经准备好，但生产环境默认关�
 
 两个页面都是公开、无需登录、支持英文与简体中文，并从网站页脚链接。数据删除页面是说明/联系入口，不是 Data Deletion Callback API；在 Meta 选择“用户数据删除说明网址”（instructions URL）并填写上面的地址。
 
+隐私政策中暂按负责人确认写明运营主体为 **LocalHands 项目所有者**、地点为 **Ontario, Canada**、隐私联系邮箱为 `guiqiang2022@gmail.com`；未公开具体街道地址。若以后注册公司或更换联系邮箱，请同步更新页面。操作人员处理删除请求时按 [数据删除操作手册](data-deletion-runbook.md) 执行，覆盖 Firestore 记录、Storage 图片、账户关联、评分聚合、身份验证和完成记录。
+
 ## 一、创建 Meta 开发者应用
 
 1. 打开 <https://developers.facebook.com/apps>，用管理 LocalHands 的 Facebook 账号创建应用。

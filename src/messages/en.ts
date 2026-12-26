@@ -434,7 +434,7 @@ export const en = {
       {
         heading: "1. About LocalHands",
         paragraphs: [
-          "LocalHands is a neighbourhood service discovery and booking service available at https://localhands.app. LocalHands helps people find services offered by neighbours, request bookings, and leave reviews. Payment is arranged offline directly with the service provider; LocalHands does not process payments or collect card or bank details.",
+          "LocalHands is a neighbourhood service discovery and booking service available at https://localhands.app. LocalHands helps people find services offered by neighbours, request bookings, and leave reviews. Payment is arranged offline directly with the service provider; LocalHands does not process payments or collect card or bank details. LocalHands is operated by the LocalHands project owner and is based in Ontario, Canada. The accountable privacy contact is the LocalHands project owner at guiqiang2022@gmail.com.",
         ],
         bullets: [],
       },
@@ -449,7 +449,8 @@ export const en = {
           "Provider information: your display name, contact email, service-area address and coordinates used for search and distance, service titles, categories, descriptions, prices, availability, work photos, service radius, ratings and reviews.",
           "Booking information: the booker's name, email address, phone number, service address, door/unit number, optional note, selected service/date/time, booking status, confirmation and arrival time, and an optional work-object photo.",
           "Review information: your display name, star rating, optional comment, optional result photo, and, when available, copies used for the public Before/After comparison.",
-          "Technical and preference data: your language preference cookie, sign-in session data stored by Firebase in your browser, and basic security and error logs from our hosting and database providers (such as IP address, browser user-agent, timestamps and requested URL).",
+          "Technical and preference data: your language preference (stored in a cookie and, for signed-in users or providers, on your account or provider profile), sign-in session data stored by Firebase in your browser, and basic security and error logs from our hosting and database providers (such as IP address, browser user-agent, timestamps and requested URL).",
+          "Privacy and deletion requests: your email address, message and any attachments you send to our privacy contact, and our correspondence with you. We use this information only to handle your request, keep a record that it was completed, and meet legal obligations.",
         ],
       },
       {
@@ -475,7 +476,7 @@ export const en = {
           "Between booking parties: the provider receives the booker's contact details, service address, optional note and optional work-object photo. The booker can see the provider's name, service details, booking status and arrival information.",
           "Publicly: provider display names, service listings, work photos, ratings and published reviews (including reviewer display name, comment and optional photos) are public. Private booking contact details and booking-only work-object photos are not public; a before/after photo may become public when it is included in a published review.",
           "Facebook sharing: if you keep the review sharing option checked, we open Facebook's official Share Dialog with a public provider/service review link. The link does not contain your email, phone number, service address, booking ID or private photo address. Facebook receives the shared URL and normal browser/network information under Meta's own privacy policy. Sharing does not give LocalHands your Facebook password or a Facebook publishing token.",
-          "Service providers: Google Cloud and Firebase provide authentication, database, file storage, hosting and logs; Resend delivers transactional email; Google Maps and Geocoding turn addresses into coordinates and distances; Meta/Facebook is involved only if you choose Facebook sign-in or open a Facebook share window.",
+          "Service providers: Google Cloud and Firebase provide authentication, database, file storage, hosting and logs; Google Gmail receives and stores messages sent to our privacy contact; Resend delivers transactional email; Google Maps and Geocoding turn addresses into coordinates and distances; Meta/Facebook is involved only if you choose Facebook sign-in or open a Facebook share window.",
           "Legal and safety: we may disclose information when required by law or valid legal process, to enforce our rights, to protect someone's safety and security, or to investigate fraud or abuse.",
         ],
       },
@@ -603,7 +604,7 @@ export const en = {
     ],
     contactTitle: "Start a deletion request",
     contactBody:
-      "Send the request from the email address linked to your LocalHands account. We will not ask for your password.",
+      "For a registered account, send from the email address linked to your LocalHands account. For an anonymous account, include a booking reference or provider name so we can locate it. We will not ask for your password.",
     contactEmail: "guiqiang2022@gmail.com",
     emailAction: "Email a deletion request",
     emailSubject: "LocalHands data deletion request",

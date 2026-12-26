@@ -154,7 +154,7 @@ export const en = {
     backToSearch: "Back to search",
     serviceListTitle: "Choose a service",
     serviceListHint:
-      "Each service has its own price, availability, and reviews. All services share one work base and one booking capacity.",
+      "Each service has its own price, availability, and reviews. All services share one service hub and one booking capacity.",
     serviceListLabel: "Services offered by {name}",
     selectedService: "Selected",
     otherServices: "View other services from this provider ({count})",
@@ -258,7 +258,7 @@ export const en = {
     pageIntro:
       "Tell neighbours what you offer, where you'll start from, and when you're available. You can edit this any time.",
     editIntro:
-      "Update your profile, shared work base, services, prices, photos, or availability.",
+      "Update your profile, my service hub, services, prices, photos, or availability.",
     signInTitle: "Sign in to offer your skills",
     signInBody:
       "Use your Google account. You'll come right back to this form.",
@@ -293,10 +293,10 @@ export const en = {
     photoChange: "Replace photo",
     photoPreviewAlt: "Your work photo preview",
     photoRequired: "Add one work photo to publish your service.",
-    sectionArea: "Shared work base",
+    sectionArea: "My service hub",
     sectionAreaHint:
-      "Every service starts from this one work base. Each service sets its own travel radius below.",
-    address: "Your home base: postal code or address",
+      "Every service starts from my service hub. Each service sets its own travel radius below. Service fees include travel time; there is no extra travel charge.",
+    address: "My service hub address: postal code or street address",
     addressHelp:
       "We use this only to measure distance. Your exact address is never shown publicly.",
     serviceRadius: "Service radius (km)",

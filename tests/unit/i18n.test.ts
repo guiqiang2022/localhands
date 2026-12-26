@@ -70,3 +70,17 @@ describe("Facebook wording", () => {
     expect(zh.review.shareHint).toContain("Facebook");
   });
 });
+
+describe("service hub wording", () => {
+  it("names the service hub and states that travel time is included", () => {
+    expect(zh.providerForm.sectionArea).toBe("我的服务中心");
+    expect(zh.providerForm.sectionAreaHint).toContain("我的服务中心");
+    expect(zh.providerForm.sectionAreaHint).toContain(
+      "服务费包含交通时间，不额外收费",
+    );
+    expect(en.providerForm.sectionArea).toBe("My service hub");
+    expect(en.providerForm.sectionAreaHint).toContain(
+      "Service fees include travel time; there is no extra travel charge.",
+    );
+  });
+});

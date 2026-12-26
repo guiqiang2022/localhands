@@ -83,6 +83,24 @@ describe("provider validation", () => {
     });
   });
 
+  it("accepts and trims an optional provider contact phone, rejecting invalid characters", () => {
+    const parsed = validateProviderInput({
+      ...provider,
+      contactPhone: "  +1 (416) 555-0100  ",
+    });
+    expect(parsed.contactPhone).toBe("+1 (416) 555-0100");
+    expect(
+      validateProviderInput({ ...provider, contactPhone: undefined })
+        .contactPhone,
+    ).toBeUndefined();
+    expect(() =>
+      validateProviderInput({ ...provider, contactPhone: "call me" }),
+    ).toThrow();
+    expect(() =>
+      validateProviderInput({ ...provider, contactPhone: "123" }),
+    ).toThrow();
+  });
+
   it("accepts 1 to 10 unique services and rejects an empty or oversized list", () => {
     const makeServices = (count: number) =>
       Array.from({ length: count }, (_, index) => ({

@@ -49,6 +49,7 @@ export interface ProviderRecord {
   uid: string;
   displayName: string;
   contactEmail: string;
+  contactPhone?: string;
   locale: Locale;
   serviceLocation: ProviderLocation;
   locationPrecision: GeocodePrecision;
@@ -69,6 +70,7 @@ export interface OwnProviderProfile {
   uid: string;
   displayName: string;
   contactEmail: string;
+  contactPhone?: string;
   locale: Locale;
   revision: number;
   serviceLocation: ProviderLocation;
@@ -150,6 +152,7 @@ function ownProviderProfile(record: ProviderRecord): OwnProviderProfile {
     uid: record.uid,
     displayName: record.displayName,
     contactEmail: record.contactEmail,
+    ...(record.contactPhone ? { contactPhone: record.contactPhone } : {}),
     locale: record.locale,
     revision: record.revision,
     serviceLocation: record.serviceLocation,

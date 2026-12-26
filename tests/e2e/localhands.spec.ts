@@ -92,6 +92,9 @@ test("complete neighbourhood booking, confirmation, notification and review jour
   await providerPage
     .locator("#provider-contact-email")
     .fill(PROVIDER_EMAIL);
+  await providerPage
+    .locator("#provider-contact-phone")
+    .fill("+1 (416) 555-0177");
   await expect(
     providerPage.getByText("New booking requests are sent to this address."),
   ).toHaveCount(0);
@@ -453,6 +456,9 @@ test("complete neighbourhood booking, confirmation, notification and review jour
   await expect(
     providerContact.getByRole("link", { name: PROVIDER_EMAIL }),
   ).toHaveAttribute("href", `mailto:${PROVIDER_EMAIL}`);
+  await expect(
+    providerContact.getByRole("link", { name: "+1 (416) 555-0177" }),
+  ).toHaveAttribute("href", "tel:+14165550177");
 
   // A second booker cannot claim the locked slot via another service of the same provider.
   const otherContext = await browser.newContext({ locale: "en-CA" });

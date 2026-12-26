@@ -221,6 +221,9 @@ export async function PUT(request: Request) {
             uid: actor.uid,
             displayName: input.displayName,
             contactEmail: input.contactEmail,
+            ...(input.contactPhone
+              ? { contactPhone: input.contactPhone }
+              : {}),
             locale: current?.locale ?? user.locale,
             serviceLocation: {
               input: input.serviceAddress,

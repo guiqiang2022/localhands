@@ -95,7 +95,11 @@ export interface BookingView {
   canCancel: boolean;
   canReschedule: boolean;
   canReview: boolean;
-  providerContact: { name: string; email: string } | null;
+  providerContact: {
+    name: string;
+    email: string;
+    phone: string | null;
+  } | null;
   reviewed: boolean;
   expired: boolean;
 }
@@ -575,6 +579,7 @@ export async function listBookings(
           providerContact = {
             name: provider.displayName,
             email: provider.contactEmail,
+            phone: provider.contactPhone ?? null,
           };
         }
       }

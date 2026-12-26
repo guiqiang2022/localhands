@@ -82,5 +82,7 @@ describe("service hub wording", () => {
     expect(en.providerForm.sectionAreaHint).toContain(
       "Service fees include travel time; there is no extra travel charge.",
     );
+    expect(zh.providerForm.contactPhone).toBe("联系电话（可选）");
+    expect(en.providerForm.contactPhone).toBe("Contact phone (optional)");
   });
 });

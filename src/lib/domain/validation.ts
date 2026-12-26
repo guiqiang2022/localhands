@@ -63,6 +63,13 @@ export const providerProfileSchema = z
     revision: z.number().int().min(1).nullable(),
     displayName: z.string().trim().min(1).max(60),
     contactEmail: emailSchema,
+    contactPhone: z
+      .string()
+      .trim()
+      .min(5)
+      .max(30)
+      .regex(/^[0-9+()\-.\s]+$/, "Use digits and common phone punctuation.")
+      .optional(),
     serviceAddress: z.string().trim().min(5).max(200),
     services: z.array(serviceProfileSchema).min(1).max(MAX_PROVIDER_SERVICES),
   })

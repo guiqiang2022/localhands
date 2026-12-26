@@ -636,6 +636,7 @@ describe("booking reschedule and confirmed cancellation", () => {
     await seedProviderRecord(provider.uid, {
       displayName: "Maya Contact",
       contactEmail: "maya.contact@example.com",
+      contactPhone: "+1 (416) 555-0177",
     });
     const date = nextWeekday();
     const id = await seedBookingRecord({
@@ -659,6 +660,7 @@ describe("booking reschedule and confirmed cancellation", () => {
     expect(confirmedBookerView?.providerContact).toEqual({
       name: "Maya Contact",
       email: "maya.contact@example.com",
+      phone: "+1 (416) 555-0177",
     });
     const providerView = (
       await listBookings(provider.uid, "provider")

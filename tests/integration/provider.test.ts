@@ -45,6 +45,7 @@ type DraftProfile = {
   revision: number | null;
   displayName: string;
   contactEmail: string;
+  contactPhone?: string;
   serviceAddress: string;
   services: DraftService[];
 };
@@ -272,6 +273,44 @@ describe("provider onboarding API", () => {
     expect(rawPublic).not.toContain("contactEmail");
     expect(rawPublic).not.toContain("123 King St W");
     expect(rawPublic).not.toContain("43.6487");
+  });
+
+  it("saves, returns, hides publicly, and clears an optional provider contact phone", async () => {
+    const tester = await signUpTestUser();
+    const created = await createProvider(tester, {
+      ...profile,
+      contactPhone: " +1 (416) 555-0199 ",
+    });
+    expect(created.contactPhone).toBe("+1 (416) 555-0199");
+    expect(
+      (await getAdminDb().collection("providers").doc(tester.uid).get()).data()
+        ?.contactPhone,
+    ).toBe("+1 (416) 555-0199");
+
+    const own = await getOwnProfile(
+      new Request("http://localhost:3000/api/provider/profile", {
+        headers: tester.headers,
+      }),
+    );
+    expect(((await own.json()) as { profile: OwnProviderProfile }).profile.contactPhone).toBe(
+      "+1 (416) 555-0199",
+    );
+
+    const publicResponse = await getPublicProvider(
+      new Request(`http://localhost:3000/api/providers/${tester.uid}`),
+      { params: Promise.resolve({ id: tester.uid }) },
+    );
+    expect(publicResponse.status).toBe(200);
+    const rawPublic = JSON.stringify(await publicResponse.json());
+    expect(rawPublic).not.toContain("+1 (416) 555-0199");
+    expect(rawPublic).not.toContain("contactPhone");
+
+    const cleared = await createProvider(tester, editable(created));
+    expect(cleared.contactPhone).toBeUndefined();
+    expect(
+      (await getAdminDb().collection("providers").doc(tester.uid).get()).data()
+        ?.contactPhone,
+    ).toBeUndefined();
   });
 
   it("serves each uploaded service image through the whitelist proxy and rejects other paths", async () => {

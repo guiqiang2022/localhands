@@ -276,6 +276,9 @@ export const en = {
     removeServiceLabel: "Remove service {number}",
     displayName: "Name neighbours will see",
     contactEmail: "Contact email for booking requests",
+    contactPhone: "Contact phone (optional)",
+    contactPhoneHelp:
+      "Optional. Bookers can see this phone number once a booking is confirmed.",
     category: "Service type",
     customCategory: "Your custom service type",
     customCategoryPlaceholder: "e.g. Bike repair",
@@ -461,7 +464,7 @@ export const en = {
         bullets: [
           "Account and sign-in information: your name, email address, profile photo if provided by your sign-in provider, Firebase user ID, and the sign-in method you use. If you register with email and password, Firebase Authentication handles the password; LocalHands does not receive your plaintext password.",
           "Facebook sign-in: if this option is enabled and you choose it, Meta sends us your basic profile information such as name, email address, profile photo, and Facebook account identifier so that we can authenticate you. We do not receive your Facebook password, and we do not post to Facebook on your behalf.",
-          "Provider information: your display name, contact email, service-area address and coordinates used for search and distance, service titles, categories, descriptions, prices, availability, work photos, service radius, ratings and reviews.",
+          "Provider information: your display name, contact email, optional contact phone, service-area address and coordinates used for search and distance, service titles, categories, descriptions, prices, availability, work photos, service radius, ratings and reviews.",
           "Booking information: the booker's name, email address, phone number, service address, door/unit number, optional note, selected service/date/time, booking status, confirmation and arrival time, and an optional work-object photo.",
           "Review information: your display name, star rating, optional comment, optional result photo, and, when available, copies used for the public Before/After comparison.",
           "Technical and preference data: your language preference (stored in a cookie and, for signed-in users or providers, on your account or provider profile), sign-in session data stored by Firebase in your browser, and basic security and error logs from our hosting and database providers (such as IP address, browser user-agent, timestamps and requested URL).",
@@ -488,7 +491,7 @@ export const en = {
           "We share personal information only as described below.",
         ],
         bullets: [
-          "Between booking parties: the provider receives the booker's contact details, service address, optional note and optional work-object photo. The booker can see the provider's name, service details, booking status and arrival information.",
+          "Between booking parties: the provider receives the booker's contact details, service address, optional note and optional work-object photo. The booker can see the provider's name, service details, booking status and arrival information. Once a booking is confirmed, the booker can also see the provider's contact email and optional phone number.",
           "Publicly: provider display names, service listings, work photos, ratings and published reviews (including reviewer display name, comment and optional photos) are public. Private booking contact details and booking-only work-object photos are not public; a before/after photo may become public when it is included in a published review.",
           "Facebook sharing: if you keep the review sharing option checked, we open Facebook's official Share Dialog with a public provider/service review link. The link does not contain your email, phone number, service address, booking ID or private photo address. Facebook receives the shared URL and normal browser/network information under Meta's own privacy policy. Sharing does not give LocalHands your Facebook password or a Facebook publishing token.",
           "Service providers: Google Cloud and Firebase provide authentication, database, file storage, hosting and logs; Google Gmail receives and stores messages sent to our privacy contact; Resend delivers transactional email; Google Maps and Geocoding turn addresses into coordinates and distances; Meta/Facebook is involved only if you choose Facebook sign-in or open a Facebook share window.",

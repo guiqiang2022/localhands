@@ -127,6 +127,7 @@ export function ProviderProfileForm({
   const [fields, setFields] = useState({
     displayName: initial?.displayName ?? user.displayName ?? "",
     contactEmail: initial?.contactEmail ?? user.email ?? "",
+    contactPhone: initial?.contactPhone ?? "",
     serviceAddress: initial?.serviceLocation.input ?? "",
   });
   const [services, setServices] = useState<ServiceFormState[]>(() =>
@@ -176,7 +177,7 @@ export function ProviderProfileForm({
   }
 
   function setSharedField(
-    key: "displayName" | "contactEmail" | "serviceAddress",
+    key: "displayName" | "contactEmail" | "contactPhone" | "serviceAddress",
     value: string,
   ) {
     setFields((previous) => ({ ...previous, [key]: value }));
@@ -344,6 +345,9 @@ export function ProviderProfileForm({
       revision,
       displayName: fields.displayName.trim(),
       contactEmail: fields.contactEmail.trim(),
+      ...(fields.contactPhone.trim()
+        ? { contactPhone: fields.contactPhone.trim() }
+        : {}),
       serviceAddress: fields.serviceAddress.trim(),
       services: servicePayloads,
     };
@@ -410,6 +414,7 @@ export function ProviderProfileForm({
       setFields({
         displayName: result.profile.displayName,
         contactEmail: result.profile.contactEmail,
+        contactPhone: result.profile.contactPhone ?? "",
         serviceAddress: result.profile.serviceLocation.input,
       });
       setRevision(result.profile.revision);
@@ -556,6 +561,42 @@ export function ProviderProfileForm({
                   id="provider-contact-email-error"
                 >
                   {errors.contactEmail}
+                </span>
+              )}
+            </div>
+            <div className="field">
+              <label className="label" htmlFor="provider-contact-phone">
+                {t.providerForm.contactPhone}
+              </label>
+              <input
+                id="provider-contact-phone"
+                name="contactPhone"
+                className="input"
+                type="tel"
+                autoComplete="tel"
+                inputMode="tel"
+                maxLength={30}
+                value={fields.contactPhone}
+                onChange={(event) =>
+                  setSharedField("contactPhone", event.target.value)
+                }
+                aria-describedby="provider-contact-phone-help"
+                aria-invalid={Boolean(errors.contactPhone) || undefined}
+                aria-errormessage={
+                  errors.contactPhone
+                    ? "provider-contact-phone-error"
+                    : undefined
+                }
+              />
+              <span className="help" id="provider-contact-phone-help">
+                {t.providerForm.contactPhoneHelp}
+              </span>
+              {errors.contactPhone && (
+                <span
+                  className="field-error"
+                  id="provider-contact-phone-error"
+                >
+                  {errors.contactPhone}
                 </span>
               )}
             </div>

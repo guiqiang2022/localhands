@@ -108,6 +108,21 @@ export function BookerBookings({
                         </a>
                       </dd>
                     </div>
+                    {booking.providerContact.phone && (
+                      <div>
+                        <dt>{t.dashboard.contactPhone}</dt>
+                        <dd>
+                          <a
+                            href={`tel:${booking.providerContact.phone.replace(
+                              /[^+\d]/g,
+                              "",
+                            )}`}
+                          >
+                            {booking.providerContact.phone}
+                          </a>
+                        </dd>
+                      </div>
+                    )}
                   </dl>
                   <p className="help">{t.dashboard.providerContactHint}</p>
                 </section>

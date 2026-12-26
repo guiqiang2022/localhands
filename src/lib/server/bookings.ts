@@ -70,6 +70,7 @@ export interface BookingRecord {
   confirmedAt?: unknown;
   declinedAt?: unknown;
   cancelledAt?: unknown;
+  noticeSeq?: number;
   createdAt: unknown;
   updatedAt: unknown;
 }
@@ -92,6 +93,7 @@ export interface BookingView {
   canConfirm: boolean;
   canDecline: boolean;
   canCancel: boolean;
+  canReschedule: boolean;
   canReview: boolean;
   reviewed: boolean;
   expired: boolean;
@@ -130,6 +132,7 @@ export function toBookingView(id: string, data: BookingRecord): BookingView {
     canConfirm: false,
     canDecline: false,
     canCancel: false,
+    canReschedule: false,
     canReview: false,
     reviewed: false,
     expired: false,
@@ -258,6 +261,7 @@ export async function createBooking(
         : {}),
       createdAt: now,
       updatedAt: now,
+      noticeSeq: 1,
     };
 
     transaction.set(bookingRef, booking);
@@ -316,6 +320,7 @@ export async function transitionBooking(
     if (!snapshot.exists) throw new ApiError("NOT_FOUND", 404);
     const booking = snapshot.data() as BookingRecord;
     const bounds = periodBounds(booking.date, booking.period, timeZone);
+    const nextNoticeSeq = (booking.noticeSeq ?? 0) + 1;
 
     if (input.action === "confirm") {
       if (actorId !== booking.providerId) {
@@ -362,6 +367,7 @@ export async function transitionBooking(
         arrivalTime: input.arrivalTime,
         confirmedAt: now,
         updatedAt: now,
+        noticeSeq: nextNoticeSeq,
       });
       return;
     }
@@ -397,16 +403,113 @@ export async function transitionBooking(
     if (actorId !== booking.bookerId) {
       throw new ApiError("FORBIDDEN", 403);
     }
-    if (booking.status !== "pending") {
+    if (booking.status !== "pending" && booking.status !== "confirmed") {
       throw new ApiError("INVALID_TRANSITION", 409);
     }
+
+    if (input.action === "reschedule") {
+      if (now.getTime() >= bounds.start.getTime()) {
+        throw new ApiError("RESCHEDULE_TOO_LATE", 409);
+      }
+      if (input.date === booking.date && input.period === booking.period) {
+        throw new ApiError("SAME_SLOT", 400, "period");
+      }
+      if (!isBookingDateAllowed(input.date, now, timeZone)) {
+        throw new ApiError("DATE_IN_PAST", 400, "date");
+      }
+
+      const providerRef = db.collection("providers").doc(booking.providerId);
+      const nextProviderLockRef = db
+        .collection("slotLocks")
+        .doc(slotLockId(booking.providerId, input.date, input.period));
+      const nextBookerLockRef = db
+        .collection("bookerLocks")
+        .doc(bookerLockId(booking.bookerId, input.date, input.period));
+      const [providerSnapshot, nextProviderLock, nextBookerLock] =
+        await Promise.all([
+          transaction.get(providerRef),
+          transaction.get(nextProviderLockRef),
+          transaction.get(nextBookerLockRef),
+        ]);
+      if (!providerSnapshot.exists) {
+        throw new ApiError("PROVIDER_NOT_FOUND", 404);
+      }
+      if (nextProviderLock.exists) {
+        throw new ApiError("SLOT_TAKEN", 409, "period");
+      }
+      if (nextBookerLock.exists) {
+        throw new ApiError("BOOKER_BUSY", 409, "period");
+      }
+      const provider = providerSnapshot.data() as ProviderRecord;
+      const service = provider.services.find(
+        (candidate) => candidate.id === booking.serviceId,
+      );
+      if (!service) throw new ApiError("SERVICE_NOT_FOUND", 409);
+      if (
+        !bookablePeriods(
+          input.date,
+          service.availability,
+          now,
+          timeZone,
+          bookingClockConfig().leadMinutes,
+        ).includes(input.period)
+      ) {
+        throw new ApiError("SLOT_NOT_OFFERED", 400, "period");
+      }
+
+      const wasConfirmed = booking.status === "confirmed";
+      transaction.update(bookingRef, {
+        date: input.date,
+        period: input.period,
+        availabilitySnapshot: windowForDate(
+          service.availability,
+          input.date,
+        ),
+        status: "pending",
+        ...(wasConfirmed ? { arrivalTime: null, confirmedAt: null } : {}),
+        updatedAt: now,
+        noticeSeq: nextNoticeSeq,
+      });
+      transaction.delete(
+        db
+          .collection("slotLocks")
+          .doc(slotLockId(booking.providerId, booking.date, booking.period)),
+      );
+      transaction.delete(
+        db
+          .collection("bookerLocks")
+          .doc(bookerLockId(booking.bookerId, booking.date, booking.period)),
+      );
+      transaction.set(nextProviderLockRef, {
+        bookingId,
+        providerId: booking.providerId,
+        serviceId: booking.serviceId,
+        bookerId: booking.bookerId,
+        date: input.date,
+        period: input.period,
+        createdAt: now,
+      });
+      transaction.set(nextBookerLockRef, {
+        bookingId,
+        providerId: booking.providerId,
+        serviceId: booking.serviceId,
+        bookerId: booking.bookerId,
+        date: input.date,
+        period: input.period,
+        createdAt: now,
+      });
+      return;
+    }
+
     if (now.getTime() >= bounds.start.getTime()) {
       throw new ApiError("CANCEL_TOO_LATE", 409);
     }
     transaction.update(bookingRef, {
       status: "cancelled",
+      arrivalTime: null,
       cancelledAt: now,
       updatedAt: now,
+      noticeSeq: nextNoticeSeq,
     });
     transaction.delete(
       db
@@ -454,16 +557,18 @@ export async function listBookings(
 
       const review = await db.collection("reviews").doc(doc.id).get();
       const reviewed = review.exists;
+      const bookerCanChange =
+        role === "booker" &&
+        (booking.status === "pending" || booking.status === "confirmed") &&
+        now.getTime() < bounds.start.getTime();
       return {
         ...toBookingView(doc.id, booking),
         arrivalOptions,
         canConfirm:
           role === "provider" && pendingOpen && arrivalOptions.length > 0,
         canDecline: role === "provider" && pendingOpen,
-        canCancel:
-          role === "booker" &&
-          booking.status === "pending" &&
-          now.getTime() < bounds.start.getTime(),
+        canCancel: bookerCanChange,
+        canReschedule: bookerCanChange,
         canReview:
           role === "booker" &&
           booking.status === "confirmed" &&

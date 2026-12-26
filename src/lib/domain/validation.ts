@@ -148,6 +148,15 @@ export const bookingActionSchema = z.discriminatedUnion("action", [
     .strict(),
   z.object({ action: z.literal("decline") }).strict(),
   z.object({ action: z.literal("cancel") }).strict(),
+  z
+    .object({
+      action: z.literal("reschedule"),
+      date: z
+        .string()
+        .refine(isCalendarDate, "Choose a valid calendar date."),
+      period: z.enum(["morning", "afternoon"]),
+    })
+    .strict(),
 ]);
 
 export type BookingActionInput = z.infer<typeof bookingActionSchema>;

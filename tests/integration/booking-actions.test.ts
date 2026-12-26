@@ -279,6 +279,300 @@ describe("booking action clock boundaries", () => {
   });
 });
 
+describe("booking reschedule and confirmed cancellation", () => {
+  beforeEach(async () => {
+    await resetEmulator();
+  });
+
+  it("reschedules a pending booking, moves both locks, and increments noticeSeq", async () => {
+    const provider = await signUpTestUser("Maya Provider");
+    const booker = await signUpTestUser("Alex Booker");
+    await seedProviderRecord(provider.uid);
+    const date = nextWeekday();
+    const targetDate = datePlus(date, 1);
+    const id = await seedBookingRecord({
+      providerId: provider.uid,
+      bookerId: booker.uid,
+      date,
+      period: "morning",
+    });
+    const db = getAdminDb();
+
+    const response = await patch(booker, id, {
+      action: "reschedule",
+      date: targetDate,
+      period: "afternoon",
+    });
+    expect(response.status).toBe(200);
+    expect(
+      (await db.collection("bookings").doc(id).get()).data(),
+    ).toMatchObject({
+      date: targetDate,
+      period: "afternoon",
+      status: "pending",
+      noticeSeq: 1,
+      availabilitySnapshot: {
+        enabled: true,
+        start: "09:00",
+        end: "17:00",
+      },
+    });
+    expect((await db.collection("slotLocks").doc(slotLockId(provider.uid, date, "morning")).get()).exists).toBe(false);
+    expect((await db.collection("bookerLocks").doc(bookerLockId(booker.uid, date, "morning")).get()).exists).toBe(false);
+    expect(
+      (await db.collection("slotLocks").doc(slotLockId(provider.uid, targetDate, "afternoon")).get()).data()?.bookingId,
+    ).toBe(id);
+    expect(
+      (await db.collection("bookerLocks").doc(bookerLockId(booker.uid, targetDate, "afternoon")).get()).data()?.bookingId,
+    ).toBe(id);
+
+    const secondTarget = datePlus(targetDate, 1);
+    const second = await patch(booker, id, {
+      action: "reschedule",
+      date: secondTarget,
+      period: "morning",
+    });
+    expect(second.status).toBe(200);
+    expect(
+      (await db.collection("bookings").doc(id).get()).data()?.noticeSeq,
+    ).toBe(2);
+  });
+
+  it("resets a confirmed booking to pending and clears arrival, then a second confirm uses a new noticeSeq", async () => {
+    const provider = await signUpTestUser("Maya Provider");
+    const booker = await signUpTestUser("Alex Booker");
+    await seedProviderRecord(provider.uid);
+    const date = nextWeekday();
+    const targetDate = datePlus(date, 1);
+    const id = await seedBookingRecord({
+      providerId: provider.uid,
+      bookerId: booker.uid,
+      date,
+      period: "morning",
+      status: "confirmed",
+      arrivalTime: "10:00",
+    });
+    await getAdminDb().collection("bookings").doc(id).update({
+      confirmedAt: new Date("2026-12-01T12:00:00Z"),
+    });
+
+    const response = await patch(booker, id, {
+      action: "reschedule",
+      date: targetDate,
+      period: "afternoon",
+    });
+    expect(response.status).toBe(200);
+    const db = getAdminDb();
+    expect((await db.collection("bookings").doc(id).get()).data()).toMatchObject({
+      date: targetDate,
+      period: "afternoon",
+      status: "pending",
+      arrivalTime: null,
+      confirmedAt: null,
+      noticeSeq: 1,
+    });
+    expect(
+      (await db.collection("slotLocks").doc(slotLockId(provider.uid, date, "morning")).get()).exists,
+    ).toBe(false);
+    expect(
+      (await db.collection("slotLocks").doc(slotLockId(provider.uid, targetDate, "afternoon")).get()).exists,
+    ).toBe(true);
+
+    const confirmed = await patch(provider, id, {
+      action: "confirm",
+      arrivalTime: "14:30",
+    });
+    expect(confirmed.status).toBe(200);
+    expect((await db.collection("bookings").doc(id).get()).data()).toMatchObject({
+      status: "confirmed",
+      arrivalTime: "14:30",
+      noticeSeq: 2,
+    });
+  });
+
+  it("rejects same-slot, unauthorized, malformed, past, and already-started reschedules without changing the original booking", async () => {
+    const provider = await signUpTestUser("Maya Provider");
+    const booker = await signUpTestUser("Alex Booker");
+    const stranger = await signUpTestUser("Other Booker");
+    await seedProviderRecord(provider.uid);
+    const date = nextWeekday();
+    const targetDate = datePlus(date, 1);
+    const id = await seedBookingRecord({
+      providerId: provider.uid,
+      bookerId: booker.uid,
+      date,
+      period: "morning",
+      status: "confirmed",
+      arrivalTime: "10:00",
+    });
+    const db = getAdminDb();
+
+    const forbidden = await patch(stranger, id, {
+      action: "reschedule",
+      date: targetDate,
+      period: "afternoon",
+    });
+    expect(forbidden.status).toBe(403);
+    const providerForbidden = await patch(provider, id, {
+      action: "reschedule",
+      date: targetDate,
+      period: "afternoon",
+    });
+    expect(providerForbidden.status).toBe(403);
+    const sameSlot = await patch(booker, id, {
+      action: "reschedule",
+      date,
+      period: "morning",
+    });
+    expect(sameSlot.status).toBe(400);
+    expect(await sameSlot.json()).toMatchObject({
+      error: { code: "SAME_SLOT" },
+    });
+    const malformed = await patch(booker, id, {
+      action: "reschedule",
+      date: "2026-02-31",
+      period: "evening",
+    });
+    expect(malformed.status).toBe(400);
+    expect(await malformed.json()).toMatchObject({
+      error: { code: "INVALID_INPUT" },
+    });
+    const past = await patch(booker, id, {
+      action: "reschedule",
+      date: "2020-01-01",
+      period: "afternoon",
+    });
+    expect(past.status).toBe(400);
+    expect(await past.json()).toMatchObject({
+      error: { code: "DATE_IN_PAST", field: "date" },
+    });
+    expect((await db.collection("bookings").doc(id).get()).data()).toMatchObject({
+      date,
+      period: "morning",
+      status: "confirmed",
+      arrivalTime: "10:00",
+    });
+    expect(
+      (await db.collection("slotLocks").doc(slotLockId(provider.uid, date, "morning")).get()).exists,
+    ).toBe(true);
+
+    await expect(
+      transitionBooking(
+        booker.uid,
+        id,
+        { action: "reschedule", date: targetDate, period: "afternoon" },
+        DateTime.fromISO(`${date}T14:00`, { zone: TORONTO }).toJSDate(),
+      ),
+    ).rejects.toMatchObject({ code: "RESCHEDULE_TOO_LATE" });
+  });
+
+  it("rejects target slot and booker-lock conflicts without releasing the original locks", async () => {
+    const provider = await signUpTestUser("Maya Provider");
+    const otherProvider = await signUpTestUser("Other Provider");
+    const booker = await signUpTestUser("Alex Booker");
+    const secondBooker = await signUpTestUser("Second Booker");
+    await seedProviderRecord(provider.uid);
+    await seedProviderRecord(otherProvider.uid);
+    const date = nextWeekday();
+    const targetDate = datePlus(date, 1);
+    const id = await seedBookingRecord({
+      providerId: provider.uid,
+      bookerId: booker.uid,
+      date,
+      period: "morning",
+    });
+    const otherId = await seedBookingRecord({
+      providerId: provider.uid,
+      bookerId: secondBooker.uid,
+      date: targetDate,
+      period: "afternoon",
+    });
+    const db = getAdminDb();
+
+    const slotTaken = await patch(booker, id, {
+      action: "reschedule",
+      date: targetDate,
+      period: "afternoon",
+    });
+    expect(slotTaken.status).toBe(409);
+    expect(await slotTaken.json()).toMatchObject({
+      error: { code: "SLOT_TAKEN" },
+    });
+    expect((await db.collection("bookings").doc(id).get()).data()).toMatchObject({
+      date,
+      period: "morning",
+      status: "pending",
+    });
+    expect((await db.collection("slotLocks").doc(slotLockId(provider.uid, date, "morning")).get()).exists).toBe(true);
+    expect(
+      (await db.collection("slotLocks").doc(slotLockId(provider.uid, targetDate, "afternoon")).get()).data()?.bookingId,
+    ).toBe(otherId);
+
+    const thirdDate = datePlus(targetDate, 1);
+    const otherBooking = await seedBookingRecord({
+      providerId: otherProvider.uid,
+      bookerId: booker.uid,
+      date: thirdDate,
+      period: "morning",
+    });
+    const bookerBusy = await patch(booker, id, {
+      action: "reschedule",
+      date: thirdDate,
+      period: "morning",
+    });
+    expect(bookerBusy.status).toBe(409);
+    expect(await bookerBusy.json()).toMatchObject({
+      error: { code: "BOOKER_BUSY" },
+    });
+    expect((await db.collection("bookings").doc(id).get()).data()).toMatchObject({
+      date,
+      period: "morning",
+      status: "pending",
+    });
+    expect(
+      (await db.collection("slotLocks").doc(slotLockId(provider.uid, date, "morning")).get()).data()?.bookingId,
+    ).toBe(id);
+    expect(
+      (await db.collection("bookerLocks").doc(bookerLockId(booker.uid, thirdDate, "morning")).get()).data()?.bookingId,
+    ).toBe(otherBooking);
+  });
+
+  it("cancels a confirmed booking, clears arrival, releases both locks, and records noticeSeq", async () => {
+    const provider = await signUpTestUser("Maya Provider");
+    const booker = await signUpTestUser("Alex Booker");
+    await seedProviderRecord(provider.uid);
+    const date = nextWeekday();
+    const id = await seedBookingRecord({
+      providerId: provider.uid,
+      bookerId: booker.uid,
+      date,
+      period: "morning",
+      status: "confirmed",
+      arrivalTime: "10:00",
+    });
+    const db = getAdminDb();
+    const response = await patch(booker, id, { action: "cancel" });
+    expect(response.status).toBe(200);
+    expect((await db.collection("bookings").doc(id).get()).data()).toMatchObject({
+      status: "cancelled",
+      arrivalTime: null,
+      noticeSeq: 1,
+    });
+    expect((await db.collection("bookings").doc(id).get()).data()?.cancelledAt).toBeTruthy();
+    expect(
+      (await db.collection("slotLocks").doc(slotLockId(provider.uid, date, "morning")).get()).exists,
+    ).toBe(false);
+    expect(
+      (await db.collection("bookerLocks").doc(bookerLockId(booker.uid, date, "morning")).get()).exists,
+    ).toBe(false);
+    const again = await patch(booker, id, { action: "cancel" });
+    expect(again.status).toBe(409);
+    expect(await again.json()).toMatchObject({
+      error: { code: "INVALID_TRANSITION" },
+    });
+  });
+});
+
 describe("booking view flags and arrival options", () => {
   beforeEach(async () => {
     await resetEmulator();
@@ -306,6 +600,7 @@ describe("booking view flags and arrival options", () => {
       canConfirm: true,
       canDecline: true,
       canCancel: false,
+      canReschedule: false,
       canReview: false,
       reviewed: false,
       expired: false,
@@ -317,6 +612,7 @@ describe("booking view flags and arrival options", () => {
       canConfirm: false,
       canDecline: false,
       canCancel: true,
+      canReschedule: true,
       canReview: false,
       reviewed: false,
       expired: false,
@@ -334,6 +630,20 @@ describe("booking view flags and arrival options", () => {
       canConfirm: false,
       canDecline: false,
       canCancel: false,
+      canReschedule: false,
+      canReview: false,
+    });
+
+    await getAdminDb().collection("bookings").doc("flags-booking").update({
+      status: "confirmed",
+      arrivalTime: "10:00",
+    });
+    const confirmedBookerView = (
+      await listBookings(booker.uid, "booker", now)
+    )[0];
+    expect(confirmedBookerView).toMatchObject({
+      canCancel: true,
+      canReschedule: true,
       canReview: false,
     });
   });

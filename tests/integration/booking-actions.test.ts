@@ -466,6 +466,64 @@ describe("booking reschedule and confirmed cancellation", () => {
     ).rejects.toMatchObject({ code: "RESCHEDULE_TOO_LATE" });
   });
 
+  it("reschedules an expired pending booking to a future slot and removes its stale locks", async () => {
+    const provider = await signUpTestUser("Maya Provider");
+    const booker = await signUpTestUser("Alex Booker");
+    await seedProviderRecord(provider.uid);
+    const expiredDate = DateTime.now()
+      .setZone(TORONTO)
+      .minus({ days: 2 })
+      .toISODate()!;
+    const targetDate = datePlus(nextWeekday(), 4);
+    const expiredId = await seedBookingRecord({
+      providerId: provider.uid,
+      bookerId: booker.uid,
+      date: expiredDate,
+      period: "morning",
+      status: "pending",
+    });
+    const db = getAdminDb();
+
+    const expiredView = (
+      await listBookings(booker.uid, "booker", new Date())
+    ).find((view) => view.id === expiredId);
+    expect(expiredView).toMatchObject({
+      expired: true,
+      canCancel: false,
+      canReschedule: true,
+    });
+    expect(
+      (await db.collection("slotLocks").doc(slotLockId(provider.uid, expiredDate, "morning")).get()).exists,
+    ).toBe(true);
+
+    const response = await patch(booker, expiredId, {
+      action: "reschedule",
+      date: targetDate,
+      period: "afternoon",
+    });
+    expect(response.status).toBe(200);
+    expect(
+      (await db.collection("bookings").doc(expiredId).get()).data(),
+    ).toMatchObject({
+      date: targetDate,
+      period: "afternoon",
+      status: "pending",
+      noticeSeq: 1,
+    });
+    expect(
+      (await db.collection("slotLocks").doc(slotLockId(provider.uid, expiredDate, "morning")).get()).exists,
+    ).toBe(false);
+    expect(
+      (await db.collection("bookerLocks").doc(bookerLockId(booker.uid, expiredDate, "morning")).get()).exists,
+    ).toBe(false);
+    expect(
+      (await db.collection("slotLocks").doc(slotLockId(provider.uid, targetDate, "afternoon")).get()).data()?.bookingId,
+    ).toBe(expiredId);
+    expect(
+      (await db.collection("bookerLocks").doc(bookerLockId(booker.uid, targetDate, "afternoon")).get()).data()?.bookingId,
+    ).toBe(expiredId);
+  });
+
   it("rejects target slot and booker-lock conflicts without releasing the original locks", async () => {
     const provider = await signUpTestUser("Maya Provider");
     const otherProvider = await signUpTestUser("Other Provider");
@@ -631,6 +689,15 @@ describe("booking view flags and arrival options", () => {
       canDecline: false,
       canCancel: false,
       canReschedule: false,
+      canReview: false,
+    });
+    const expiredBookerView = (
+      await listBookings(booker.uid, "booker", afterEnd)
+    )[0];
+    expect(expiredBookerView).toMatchObject({
+      expired: true,
+      canCancel: false,
+      canReschedule: true,
       canReview: false,
     });
 

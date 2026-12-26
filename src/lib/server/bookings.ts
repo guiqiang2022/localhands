@@ -408,7 +408,10 @@ export async function transitionBooking(
     }
 
     if (input.action === "reschedule") {
-      if (now.getTime() >= bounds.start.getTime()) {
+      if (
+        booking.status === "confirmed" &&
+        now.getTime() >= bounds.start.getTime()
+      ) {
         throw new ApiError("RESCHEDULE_TOO_LATE", 409);
       }
       if (input.date === booking.date && input.period === booking.period) {
@@ -557,18 +560,23 @@ export async function listBookings(
 
       const review = await db.collection("reviews").doc(doc.id).get();
       const reviewed = review.exists;
-      const bookerCanChange =
+      const bookerCanCancel =
         role === "booker" &&
         (booking.status === "pending" || booking.status === "confirmed") &&
         now.getTime() < bounds.start.getTime();
+      const bookerCanReschedule =
+        role === "booker" &&
+        (booking.status === "pending" ||
+          (booking.status === "confirmed" &&
+            now.getTime() < bounds.start.getTime()));
       return {
         ...toBookingView(doc.id, booking),
         arrivalOptions,
         canConfirm:
           role === "provider" && pendingOpen && arrivalOptions.length > 0,
         canDecline: role === "provider" && pendingOpen,
-        canCancel: bookerCanChange,
-        canReschedule: bookerCanChange,
+        canCancel: bookerCanCancel,
+        canReschedule: bookerCanReschedule,
         canReview:
           role === "booker" &&
           booking.status === "confirmed" &&

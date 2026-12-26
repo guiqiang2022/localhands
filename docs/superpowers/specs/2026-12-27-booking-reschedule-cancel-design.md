@@ -52,3 +52,7 @@
 - 单元：schema 接受 reschedule 并拒绝 malformed；可用性/时间边界；邮件 builder 双语、旧/新时间、confirmed 重确认提示、cancel、HTML escape、resend idempotency 含 noticeSeq；outbox/trigger helper 判定。
 - 集成（emulator Admin）：pending 改期成功、原子换锁旧释放新占用、冲突 `SLOT_TAKEN`/`BOOKER_BUSY` 原预订不变；confirmed 改期回 pending 清 arrival/confirmedAt；开始后拒绝；他人 403；取消 pending/confirmed 释放锁、arrival 清空；无效状态拒绝；flags/booking view 和 noticeSeq。
 - E2E：配置 emulator functions；主流程验证 UI 改期成功、新时间/状态、提供者收到改期邮件并重新确认；取消二次确认后邮件、状态释放；不取消前不误发邮件、取消第一下不发请求、刷新正常。截图可能更新（不要复制含测试验证码/旧内容的无关文件）。全量 typecheck/lint/unit/build/integration/E2E；functions lint/test/build；部署 functions 与 App Hosting，线上只读 smoke。
+
+## 后续修正（2026-12-27）
+
+用户反馈“已过期”的预订也应能修改调整。当前“已过期”状态只出现在原时段已结束但仍为 `pending` 的预订。调整为：待确认预订（包括已过期）始终可以改期到未来有效且可预约的日期/时段，不再受原预订时段开始时间限制；改期仍原子换掉旧锁。已确认预订仍只允许在原时段开始前改期，取消规则不变（仍须开始前）。提供者更新邮件的 `booking-rescheduled` 分类与 `pending` 到 `pending` 的改期事件一致，无需额外邮件类型。

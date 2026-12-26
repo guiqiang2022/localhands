@@ -629,6 +629,48 @@ describe("booking reschedule and confirmed cancellation", () => {
       error: { code: "INVALID_TRANSITION" },
     });
   });
+
+  it("shows the provider contact only to the booker of a confirmed booking", async () => {
+    const provider = await signUpTestUser("Maya Provider");
+    const booker = await signUpTestUser("Alex Booker");
+    await seedProviderRecord(provider.uid, {
+      displayName: "Maya Contact",
+      contactEmail: "maya.contact@example.com",
+    });
+    const date = nextWeekday();
+    const id = await seedBookingRecord({
+      providerId: provider.uid,
+      bookerId: booker.uid,
+      date,
+    });
+
+    const pendingView = (
+      await listBookings(booker.uid, "booker")
+    ).find((view) => view.id === id);
+    expect(pendingView?.providerContact).toBeNull();
+
+    await transitionBooking(provider.uid, id, {
+      action: "confirm",
+      arrivalTime: "10:00",
+    });
+    const confirmedBookerView = (
+      await listBookings(booker.uid, "booker")
+    ).find((view) => view.id === id);
+    expect(confirmedBookerView?.providerContact).toEqual({
+      name: "Maya Contact",
+      email: "maya.contact@example.com",
+    });
+    const providerView = (
+      await listBookings(provider.uid, "provider")
+    ).find((view) => view.id === id);
+    expect(providerView?.providerContact).toBeNull();
+
+    await transitionBooking(booker.uid, id, { action: "cancel" });
+    const cancelledBookerView = (
+      await listBookings(booker.uid, "booker")
+    ).find((view) => view.id === id);
+    expect(cancelledBookerView?.providerContact).toBeNull();
+  });
 });
 
 describe("booking view flags and arrival options", () => {

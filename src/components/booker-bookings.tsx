@@ -87,6 +87,31 @@ export function BookerBookings({
                   </dd>
                 </div>
               </dl>
+              {booking.providerContact && (
+                <section
+                  className="contact-block provider-contact-block"
+                  aria-labelledby={`provider-contact-title-${booking.id}`}
+                >
+                  <h4 id={`provider-contact-title-${booking.id}`}>
+                    {t.dashboard.providerContactTitle}
+                  </h4>
+                  <dl className="booking-contact">
+                    <div>
+                      <dt>{t.dashboard.providerContactName}</dt>
+                      <dd>{booking.providerContact.name}</dd>
+                    </div>
+                    <div>
+                      <dt>{t.dashboard.contactEmail}</dt>
+                      <dd>
+                        <a href={`mailto:${booking.providerContact.email}`}>
+                          {booking.providerContact.email}
+                        </a>
+                      </dd>
+                    </div>
+                  </dl>
+                  <p className="help">{t.dashboard.providerContactHint}</p>
+                </section>
+              )}
               <p className="booking-ref">
                 {interpolate(t.dashboard.bookingRef, { id: booking.id })}
               </p>

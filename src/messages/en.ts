@@ -400,6 +400,10 @@ export const en = {
     actionExpired: "This booking can no longer be changed.",
     bookingRef: "Reference: {id}",
     contactTitle: "Booker contact",
+    providerContactTitle: "Provider contact",
+    providerContactName: "Provider name",
+    providerContactHint:
+      "Booking confirmed. Use this email to coordinate the details.",
     doorNumberLabel: "Door / unit",
     contactBookerName: "Booker name",
     contactPhone: "Phone",

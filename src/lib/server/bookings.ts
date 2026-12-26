@@ -95,6 +95,7 @@ export interface BookingView {
   canCancel: boolean;
   canReschedule: boolean;
   canReview: boolean;
+  providerContact: { name: string; email: string } | null;
   reviewed: boolean;
   expired: boolean;
 }
@@ -134,6 +135,7 @@ export function toBookingView(id: string, data: BookingRecord): BookingView {
     canCancel: false,
     canReschedule: false,
     canReview: false,
+    providerContact: null,
     reviewed: false,
     expired: false,
   };
@@ -560,6 +562,22 @@ export async function listBookings(
 
       const review = await db.collection("reviews").doc(doc.id).get();
       const reviewed = review.exists;
+      let providerContact: BookingView["providerContact"] = null;
+      if (role === "booker" && booking.status === "confirmed") {
+        const providerSnapshot = await db
+          .collection("providers")
+          .doc(booking.providerId)
+          .get();
+        const provider = providerSnapshot.data() as
+          | ProviderRecord
+          | undefined;
+        if (provider?.contactEmail) {
+          providerContact = {
+            name: provider.displayName,
+            email: provider.contactEmail,
+          };
+        }
+      }
       const bookerCanCancel =
         role === "booker" &&
         (booking.status === "pending" || booking.status === "confirmed") &&
@@ -582,6 +600,7 @@ export async function listBookings(
           booking.status === "confirmed" &&
           now.getTime() >= bounds.end.getTime() &&
           !reviewed,
+        providerContact,
         reviewed,
         expired,
       } satisfies BookingView;

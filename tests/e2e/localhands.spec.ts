@@ -448,6 +448,11 @@ test("complete neighbourhood booking, confirmation, notification and review jour
   await expect(bookerCard).toContainText("14:30");
   await expect(bookerCard).toContainText("Maya Rivera");
   await expect(bookerCard.locator(".booking-photo")).toBeVisible();
+  const providerContact = bookerCard.locator(".provider-contact-block");
+  await expect(providerContact).toContainText("Maya Rivera");
+  await expect(
+    providerContact.getByRole("link", { name: PROVIDER_EMAIL }),
+  ).toHaveAttribute("href", `mailto:${PROVIDER_EMAIL}`);
 
   // A second booker cannot claim the locked slot via another service of the same provider.
   const otherContext = await browser.newContext({ locale: "en-CA" });
@@ -526,6 +531,7 @@ test("complete neighbourhood booking, confirmation, notification and review jour
     rescheduledCard.locator(".status-badge"),
   ).toHaveText("Waiting for confirmation");
   await expect(reschedulePanel).toHaveCount(0);
+  await expect(rescheduledCard.locator(".provider-contact-block")).toHaveCount(0);
   const rescheduledData = (
     await e2eDb.collection("bookings").doc(bookingId).get()
   ).data();
@@ -587,6 +593,9 @@ test("complete neighbourhood booking, confirmation, notification and review jour
     .locator(".booking-card")
     .filter({ hasText: bookingId });
   await expect(cancellableCard.locator(".status-badge")).toHaveText("Confirmed");
+  await expect(
+    cancellableCard.locator(".provider-contact-block"),
+  ).toContainText(PROVIDER_EMAIL);
   const cancelTrigger = cancellableCard.getByRole("button", {
     name: "Cancel booking",
     exact: true,
@@ -620,6 +629,7 @@ test("complete neighbourhood booking, confirmation, notification and review jour
     .getByRole("button", { name: "Yes, cancel booking" })
     .click();
   await expect(cancellableCard.locator(".status-badge")).toHaveText("Cancelled");
+  await expect(cancellableCard.locator(".provider-contact-block")).toHaveCount(0);
   expect(
     (await e2eDb.collection("bookings").doc(bookingId).get()).data(),
   ).toMatchObject({

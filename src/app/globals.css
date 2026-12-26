@@ -2819,6 +2819,17 @@ img {
   margin: 0;
 }
 
+.provider-contact-block {
+  margin-block-end: 0.9rem;
+}
+
+.provider-contact-block dd a {
+  color: var(--cobalt-deep);
+  font-weight: 650;
+  overflow-wrap: anywhere;
+  text-underline-offset: 0.18rem;
+}
+
 .booking-note {
   padding: 0.65rem 0.8rem;
   border-inline-start: 3px solid var(--sun);

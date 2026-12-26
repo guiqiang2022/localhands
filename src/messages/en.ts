@@ -407,6 +407,10 @@ export const en = {
     resultPhotoChange: "Replace result photo",
     resultPhotoRemove: "Remove photo",
     resultPhotoPreviewAlt: "Selected result photo",
+    shareToFacebook: "Also share my review on Facebook",
+    shareHint:
+      "After you submit, a Facebook sharing window will open. You can confirm or cancel it there, or uncheck this box to skip it.",
+    shareOpening: "Opening Facebook…",
     submit: "Submit review",
     submitting: "Submitting…",
     ratingRequired: "Choose a rating from 1 to 5 stars.",

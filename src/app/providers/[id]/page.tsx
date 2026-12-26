@@ -260,7 +260,11 @@ export default async function ProviderDetailPage({
         />
       </section>
 
-      <section className="reviews-section" aria-labelledby="reviews-title">
+      <section
+        id="reviews"
+        className="reviews-section"
+        aria-labelledby="reviews-title"
+      >
         <div className="section-heading">
           <p className="kicker">{selected.serviceTitle}</p>
           <h2 id="reviews-title">{t.providerDetail.reviewsTitle}</h2>

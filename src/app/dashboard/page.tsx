@@ -13,6 +13,7 @@ export default async function DashboardPage({
   return (
     <DashboardClient
       initialView={one(query.view) === "provider" ? "provider" : "booker"}
+      appBaseUrl={process.env.APP_BASE_URL ?? "http://localhost:3000"}
     />
   );
 }

@@ -14,8 +14,10 @@ type DashboardView = "booker" | "provider";
 
 export function DashboardClient({
   initialView,
+  appBaseUrl,
 }: {
   initialView: DashboardView;
+  appBaseUrl: string;
 }) {
   const { t } = useI18n();
   const { user, loading } = useAuth();
@@ -56,6 +58,7 @@ export function DashboardClient({
     <SignedInDashboard
       initialView={initialView}
       isAnonymous={user.isAnonymous}
+      appBaseUrl={appBaseUrl}
     />
   );
 }
@@ -63,9 +66,11 @@ export function DashboardClient({
 function SignedInDashboard({
   initialView,
   isAnonymous,
+  appBaseUrl,
 }: {
   initialView: DashboardView;
   isAnonymous: boolean;
+  appBaseUrl: string;
 }) {
   const { t } = useI18n();
   const { getIdToken } = useAuth();
@@ -201,7 +206,11 @@ function SignedInDashboard({
 
       <div aria-busy={loading}>
         {view === "booker" ? (
-          <BookerBookings bookings={booked} onChanged={refresh} />
+          <BookerBookings
+            bookings={booked}
+            onChanged={refresh}
+            shareBaseUrl={appBaseUrl}
+          />
         ) : isAnonymous ? (
           <section
             className="empty-panel panel sign-in-gate"

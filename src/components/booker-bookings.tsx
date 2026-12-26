@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import type { BookingView } from "@/lib/server/bookings";
+import { buildPublicReviewUrl } from "@/lib/facebook-share";
 import {
   formatCalendarDate,
   formatMoney,
@@ -15,9 +16,11 @@ import { ReviewForm } from "./review-form";
 export function BookerBookings({
   bookings,
   onChanged,
+  shareBaseUrl,
 }: {
   bookings: BookingView[];
   onChanged: () => void;
+  shareBaseUrl: string;
 }) {
   const { t, locale } = useI18n();
 
@@ -110,7 +113,15 @@ export function BookerBookings({
                 </Link>
               </div>
               {booking.canReview && (
-                <ReviewForm bookingId={booking.id} onReviewed={onChanged} />
+                <ReviewForm
+                  bookingId={booking.id}
+                  shareUrl={buildPublicReviewUrl(
+                    shareBaseUrl,
+                    booking.providerId,
+                    booking.serviceId,
+                  )}
+                  onReviewed={onChanged}
+                />
               )}
               {booking.reviewed && (
                 <p className="reviewed-note">{t.dashboard.reviewed}</p>

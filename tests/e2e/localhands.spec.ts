@@ -501,9 +501,11 @@ test("complete neighbourhood booking, confirmation, notification and review jour
     .filter({ hasText: pastBookingId });
   await expect(pastCard).toBeVisible();
   await pastCard.locator("summary").click();
-  await pastCard
-    .locator(`input[name="rating-${pastBookingId}"][value="5"]`)
-    .check({ force: true });
+  const pastRating = pastCard.locator(
+    `input[name="rating-${pastBookingId}"][value="5"]`,
+  );
+  await pastRating.scrollIntoViewIfNeeded();
+  await pastRating.check({ force: true });
   await pastCard
     .locator(`#review-comment-${pastBookingId}`)
     .fill("Wonderful help and a spotless kitchen.");
@@ -513,9 +515,31 @@ test("complete neighbourhood booking, confirmation, notification and review jour
     buffer: workSample,
   });
   await expect(pastCard.getByAltText("Selected result photo")).toBeVisible();
+  const facebookShare = pastCard.getByRole("checkbox", {
+    name: "Also share my review on Facebook",
+  });
+  await expect(facebookShare).toBeChecked();
+  await bookerContext.route(
+    /^https:\/\/www\.facebook\.com\/sharer\/sharer\.php\?/,
+    (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "text/html",
+        body: "<p>Facebook share dialog stub</p>",
+      }),
+  );
+  const sharePopupPromise = bookerPage.waitForEvent("popup");
   await pastCard
     .getByRole("button", { name: "Submit review" })
     .click();
+  const sharePopup = await sharePopupPromise;
+  await sharePopup.waitForURL(
+    /^https:\/\/www\.facebook\.com\/sharer\/sharer\.php\?/,
+  );
+  expect(new URL(sharePopup.url()).searchParams.get("u")).toBe(
+    `${APP_URL}/providers/${providerUser.uid}?service=${cleaningServiceId}#reviews`,
+  );
+  await sharePopup.close();
   await expect(pastCard.locator("summary")).toHaveCount(0);
   await expect(
     pastCard.getByText("You've reviewed this service.").first(),
@@ -681,6 +705,47 @@ test("complete neighbourhood booking, confirmation, notification and review jour
     caret: "initial",
   });
   await mobileProviderContext.close();
+
+  const optOutBookingId = await seedPastConfirmedBooking({
+    providerId: providerUser.uid,
+    serviceId: cleaningServiceId,
+    bookerId: bookerUser.uid,
+    bookerEmail: BOOKER_EMAIL,
+    bookerName: "Alex Booker",
+  });
+  await bookerPage.goto(`${APP_URL}/dashboard?view=booker`);
+  const optOutCard = bookerPage
+    .locator(".booking-card")
+    .filter({ hasText: optOutBookingId });
+  await expect(optOutCard).toBeVisible();
+  await optOutCard.locator("summary").click();
+  const optOutRating = optOutCard.locator(
+    `input[name="rating-${optOutBookingId}"][value="4"]`,
+  );
+  await optOutRating.scrollIntoViewIfNeeded();
+  await optOutRating.check({ force: true });
+  const optOutToggle = optOutCard.getByRole("checkbox", {
+    name: "Also share my review on Facebook",
+  });
+  await expect(optOutToggle).toBeChecked();
+  await optOutToggle.uncheck();
+  let unexpectedPopup = false;
+  const onPopup = () => {
+    unexpectedPopup = true;
+  };
+  bookerPage.on("popup", onPopup);
+  await optOutCard
+    .getByRole("button", { name: "Submit review" })
+    .click();
+  await expect(optOutCard.locator("summary")).toHaveCount(0);
+  await bookerPage.waitForTimeout(500);
+  expect(unexpectedPopup).toBe(false);
+  bookerPage.off("popup", onPopup);
+  const optedOutReview = await e2eDb
+    .collection("reviews")
+    .doc(optOutBookingId)
+    .get();
+  expect(optedOutReview.data()?.rating).toBe(4);
 
   await providerContext.close();
   await bookerContext.close();

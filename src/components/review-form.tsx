@@ -9,6 +9,7 @@ import {
   type FormEvent,
 } from "react";
 import { ApiClientError, apiRequest } from "@/lib/client/api";
+import { buildFacebookShareUrl } from "@/lib/facebook-share";
 import { interpolate } from "@/lib/i18n/format";
 import { useAuth } from "./auth-provider";
 import { useI18n } from "./i18n-provider";
@@ -18,9 +19,11 @@ const RESULT_PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
 export function ReviewForm({
   bookingId,
+  shareUrl,
   onReviewed,
 }: {
   bookingId: string;
+  shareUrl: string;
   onReviewed: () => void;
 }) {
   const { t } = useI18n();
@@ -32,6 +35,7 @@ export function ReviewForm({
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const [shareToFacebook, setShareToFacebook] = useState(true);
   const previewUrl = useRef<string | null>(null);
   const photoInput = useRef<HTMLInputElement | null>(null);
 
@@ -96,6 +100,23 @@ export function ReviewForm({
       return;
     }
     setSubmitting(true);
+    let sharePopup: Window | null = null;
+    if (shareToFacebook) {
+      sharePopup = window.open(
+        "about:blank",
+        `localhands-facebook-share-${bookingId}`,
+        "popup=yes,width=640,height=640",
+      );
+      if (sharePopup) {
+        sharePopup.opener = null;
+        try {
+          sharePopup.document.title = t.review.shareOpening;
+          sharePopup.document.body.textContent = t.review.shareOpening;
+        } catch {
+          // The browser may close the blank popup before it can be populated.
+        }
+      }
+    }
     try {
       const token = await getIdToken();
       const formData = new FormData();
@@ -107,9 +128,22 @@ export function ReviewForm({
         token,
         formData,
       });
+      if (shareToFacebook) {
+        const target = buildFacebookShareUrl(shareUrl);
+        if (sharePopup) {
+          try {
+            sharePopup.location.assign(target);
+          } catch {
+            window.location.assign(target);
+          }
+        } else {
+          window.location.assign(target);
+        }
+      }
       setSubmitted(true);
       onReviewed();
     } catch (caught) {
+      sharePopup?.close();
       if (caught instanceof ApiClientError) {
         if (caught.code === "REVIEW_EXISTS") setError(t.review.exists);
         else if (caught.code === "REVIEW_NOT_ELIGIBLE")
@@ -230,6 +264,23 @@ export function ReviewForm({
           <span className="help" id={`review-photo-help-${bookingId}`}>
             {t.review.resultPhotoHelp}
           </span>
+        </div>
+        <div className="review-share-field">
+          <label className="checkbox-row" htmlFor={`review-share-${bookingId}`}>
+            <input
+              id={`review-share-${bookingId}`}
+              name="shareToFacebook"
+              type="checkbox"
+              checked={shareToFacebook}
+              onChange={(event) => setShareToFacebook(event.target.checked)}
+              aria-describedby={`review-share-help-${bookingId}`}
+              disabled={submitting}
+            />
+            <span>{t.review.shareToFacebook}</span>
+          </label>
+          <p className="help" id={`review-share-help-${bookingId}`}>
+            {t.review.shareHint}
+          </p>
         </div>
         {error && (
           <p className="form-error" role="alert">

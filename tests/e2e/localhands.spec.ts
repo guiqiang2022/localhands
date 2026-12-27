@@ -80,6 +80,10 @@ test("complete neighbourhood booking, confirmation, notification and review jour
 
   // Provider signs in and publishes two independently configured services from one work base.
   const providerContext = await browser.newContext({ locale: "en-CA" });
+  await providerContext.grantPermissions(
+    ["clipboard-read", "clipboard-write"],
+    { origin: APP_URL },
+  );
   const providerPage = await providerContext.newPage();
   await providerPage.goto(
     `${APP_URL}/sign-in?next=${encodeURIComponent("/provider/onboarding")}`,
@@ -364,6 +368,43 @@ test("complete neighbourhood booking, confirmation, notification and review jour
   await expect(
     providerPage.getByRole("button", { name: /Requests for me/ }),
   ).toBeVisible();
+  const providerShare = providerPage.locator(".provider-share-card");
+  await expect(providerShare).toBeVisible();
+  const publicProviderUrl = `${APP_URL}/providers/${providerUser.uid}`;
+  await expect(
+    providerShare.getByLabel("Your public page link"),
+  ).toHaveValue(publicProviderUrl);
+  const facebookProviderShare = new URL(
+    (await providerShare
+      .getByRole("link", { name: "Share on Facebook" })
+      .getAttribute("href")) ?? "",
+  );
+  expect(
+    `${facebookProviderShare.origin}${facebookProviderShare.pathname}`,
+  ).toBe("https://www.facebook.com/sharer/sharer.php");
+  expect(facebookProviderShare.searchParams.get("u")).toBe(publicProviderUrl);
+  const whatsappProviderShare = new URL(
+    (await providerShare
+      .getByRole("link", { name: "Share on WhatsApp" })
+      .getAttribute("href")) ?? "",
+  );
+  expect(whatsappProviderShare.searchParams.get("text")).toBe(
+    `Find my services on LocalHands ${publicProviderUrl}`,
+  );
+  const xProviderShare = new URL(
+    (await providerShare
+      .getByRole("link", { name: "Share on X" })
+      .getAttribute("href")) ?? "",
+  );
+  expect(xProviderShare.searchParams.get("url")).toBe(publicProviderUrl);
+  expect(xProviderShare.searchParams.get("text")).toBe(
+    "Find my services on LocalHands",
+  );
+  await providerShare.getByRole("button", { name: "Copy link" }).click();
+  await expect(providerShare.getByRole("status")).toHaveText("Link copied");
+  expect(await providerPage.evaluate(() => navigator.clipboard.readText())).toBe(
+    publicProviderUrl,
+  );
   const providerCard = providerPage.locator(".booking-card").first();
   await expect(providerCard).toBeVisible();
   await expect(providerCard).toContainText("Alex Booker");
@@ -446,6 +487,7 @@ test("complete neighbourhood booking, confirmation, notification and review jour
   await expect(
     bookerPage.getByRole("button", { name: /Requests for me/ }),
   ).toHaveCount(0);
+  await expect(bookerPage.locator(".provider-share-card")).toHaveCount(0);
   await expect(
     bookerPage.getByRole("heading", {
       level: 1,

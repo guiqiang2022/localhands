@@ -358,6 +358,21 @@ export const en = {
     providerEmptyBody:
       "Publish a service profile to start receiving booking requests.",
     offerSkills: "Offer your skills",
+    shareTitle: "Share your page",
+    shareIntro:
+      "Invite neighbours to discover your services and reviews. This is your public provider page.",
+    shareLinkLabel: "Your public page link",
+    copyLink: "Copy link",
+    shareCopied: "Link copied",
+    shareCopyError:
+      "Couldn't copy. The link is selected — copy it manually.",
+    shareActionsLabel: "Share on social media",
+    shareFacebook: "Share on Facebook",
+    shareWhatsApp: "Share on WhatsApp",
+    shareX: "Share on X",
+    shareNative: "Share…",
+    shareMessage: "Find my services on LocalHands",
+    shareError: "Couldn't open sharing. Try copying the link instead.",
     providerNoRequests:
       "No requests yet. When someone books you, their request and contact details will appear here.",
     status: {

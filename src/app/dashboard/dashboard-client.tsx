@@ -6,6 +6,7 @@ import { useAuth } from "@/components/auth-provider";
 import { BookerBookings } from "@/components/booker-bookings";
 import { useI18n } from "@/components/i18n-provider";
 import { ProviderBookings } from "@/components/provider-bookings";
+import { ProviderShareCard } from "@/components/provider-share-card";
 import { apiRequest } from "@/lib/client/api";
 import { interpolate } from "@/lib/i18n/format";
 import type { BookingView } from "@/lib/server/bookings";
@@ -59,6 +60,7 @@ export function DashboardClient({
       initialView={initialView}
       isAnonymous={user.isAnonymous}
       appBaseUrl={appBaseUrl}
+      userId={user.uid}
     />
   );
 }
@@ -67,10 +69,12 @@ function SignedInDashboard({
   initialView,
   isAnonymous,
   appBaseUrl,
+  userId,
 }: {
   initialView: DashboardView;
   isAnonymous: boolean;
   appBaseUrl: string;
+  userId: string;
 }) {
   const { t } = useI18n();
   const { getIdToken } = useAuth();
@@ -172,6 +176,10 @@ function SignedInDashboard({
         <h1>{t.dashboard.title}</h1>
         <p className="page-lead">{t.dashboard.intro}</p>
       </header>
+
+      {isProvider && (
+        <ProviderShareCard providerId={userId} appBaseUrl={appBaseUrl} />
+      )}
 
       <div className="dashboard-tabs" role="group" aria-label={t.nav.bookings}>
         <button

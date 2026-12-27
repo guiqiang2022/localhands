@@ -2587,7 +2587,7 @@ img {
 .provider-share-card {
   display: grid;
   gap: 0.9rem;
-  margin-block-end: 1.1rem;
+  margin-block: 1.25rem 0;
 }
 
 .provider-share-card h2 {

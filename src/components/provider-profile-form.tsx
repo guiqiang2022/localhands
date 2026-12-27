@@ -118,9 +118,11 @@ function serviceFieldKey(
 export function ProviderProfileForm({
   initial,
   user,
+  onSaved,
 }: {
   initial: OwnProviderProfile | null;
   user: User;
+  onSaved?: (profile: OwnProviderProfile) => void;
 }) {
   const { t, locale } = useI18n();
   const { getIdToken } = useAuth();
@@ -419,6 +421,7 @@ export function ProviderProfileForm({
       });
       setRevision(result.profile.revision);
       setSaved(true);
+      onSaved?.(result.profile);
     } catch (error) {
       let message = t.providerForm.errors.generic;
       if (error instanceof ApiClientError) {

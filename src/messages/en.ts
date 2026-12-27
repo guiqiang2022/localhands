@@ -453,6 +453,16 @@ export const en = {
     visitTimesHelp:
       "Choose the days and times you can be home for a provider to visit.",
     visitTimesEmpty: "No visit times specified.",
+    fieldErrors: {
+      title: "Enter a title from 2 to 100 characters.",
+      description: "Enter a description from 10 to 1,000 characters.",
+      name: "Enter your name.",
+      email: "Enter a valid email address.",
+      phone: "Enter a valid phone number.",
+      address: "Enter your service address.",
+      doorNumber: "Enter your house or unit number.",
+      timeRange: "Choose an end time later than the start time.",
+    },
     budgetInvalid:
       "Enter a budget between CAD $1.00 and $100,000.00, with at most two decimal places.",
     submit: "Post quote request",

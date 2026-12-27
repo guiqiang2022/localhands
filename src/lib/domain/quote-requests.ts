@@ -45,11 +45,14 @@ export const quoteRequestInputSchema = z
     phone: z
       .string()
       .trim()
-      .min(5)
       .max(30)
-      .regex(/^[0-9+()\-.\s]+$/, "Use digits and common phone punctuation."),
+      .refine(
+        (value) => value === "" || (value.length >= 5 && /^[0-9+()\-.\s]+$/.test(value)),
+        "Use digits and common phone punctuation.",
+      )
+      .optional(),
     address: z.string().trim().min(5).max(200),
-    doorNumber: z.string().trim().min(1).max(40),
+    doorNumber: z.string().trim().max(40).optional(),
     note: z.string().trim().max(500).optional(),
     availability: visitAvailabilitySchema,
   })

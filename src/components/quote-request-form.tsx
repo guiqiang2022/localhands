@@ -112,11 +112,14 @@ export function QuoteRequestForm({
     if (!bookerNameValue.trim() || bookerNameValue.trim().length > 80) next.name = errors.name;
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailValue.trim())) next.email = errors.email;
     const phoneValue = phone.trim();
-    if (phoneValue.length < 5 || phoneValue.length > 30 || !/^[0-9+()\-.\s]+$/.test(phoneValue)) {
+    if (
+      phoneValue.length > 0 &&
+      (phoneValue.length < 5 || phoneValue.length > 30 || !/^[0-9+()\-.\s]+$/.test(phoneValue))
+    ) {
       next.phone = errors.phone;
     }
     if (address.trim().length < 5) next.address = errors.address;
-    if (!doorNumber.trim() || doorNumber.trim().length > 40) next.doorNumber = errors.doorNumber;
+    if (doorNumber.trim().length > 40) next.doorNumber = errors.doorNumber;
     if (
       (["weekday", "weekend"] as const).some(
         (dayType) =>
@@ -185,9 +188,9 @@ export function QuoteRequestForm({
         budgetCents,
         bookerName: bookerNameValue.trim(),
         email: emailValue.trim(),
-        phone: phone.trim(),
+        ...(phone.trim() ? { phone: phone.trim() } : {}),
         address: address.trim(),
-        doorNumber: doorNumber.trim(),
+        ...(doorNumber.trim() ? { doorNumber: doorNumber.trim() } : {}),
         availability,
       };
       const form = new FormData();
@@ -308,7 +311,7 @@ export function QuoteRequestForm({
           </div>
           <div className="field">
             <label className="label" htmlFor="quote-phone">{t.booking.phone}</label>
-            <input id="quote-phone" className="input" type="tel" value={phone} onChange={(event) => { setPhone(event.target.value); clearFieldError("phone"); }} autoComplete="tel" required aria-describedby={fieldErrors.phone ? "quote-phone-error" : "quote-phone-help"} aria-invalid={Boolean(fieldErrors.phone) || undefined} />
+            <input id="quote-phone" className="input" type="tel" value={phone} onChange={(event) => { setPhone(event.target.value); clearFieldError("phone"); }} autoComplete="tel" aria-describedby={fieldErrors.phone ? "quote-phone-error" : "quote-phone-help"} aria-invalid={Boolean(fieldErrors.phone) || undefined} />
             <span className="help" id="quote-phone-help">{t.quoteRequest.phoneHelp}</span>
             {fieldError("phone", t.quoteRequest.fieldErrors.phone)}
           </div>
@@ -320,8 +323,8 @@ export function QuoteRequestForm({
           </div>
           <div className="field">
             <label className="label" htmlFor="quote-door">{t.booking.doorNumber}</label>
-            <input id="quote-door" className="input" value={doorNumber} onChange={(event) => { setDoorNumber(event.target.value); clearFieldError("doorNumber"); }} required aria-invalid={Boolean(fieldErrors.doorNumber) || undefined} aria-describedby={fieldErrors.doorNumber ? "quote-door-error" : undefined} />
-            <span className="help">{t.booking.doorNumberHelp}</span>
+            <input id="quote-door" className="input" value={doorNumber} onChange={(event) => { setDoorNumber(event.target.value); clearFieldError("doorNumber"); }} maxLength={40} aria-invalid={Boolean(fieldErrors.doorNumber) || undefined} aria-describedby={fieldErrors.doorNumber ? "quote-door-error" : undefined} />
+            <span className="help">{t.quoteRequest.doorNumberHelp}</span>
             {fieldError("doorNumber", t.quoteRequest.fieldErrors.doorNumber)}
           </div>
         </div>

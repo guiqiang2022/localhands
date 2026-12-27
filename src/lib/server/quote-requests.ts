@@ -29,13 +29,18 @@ export interface QuoteLocation {
   formattedAddress: string;
 }
 
+export type QuoteContact = Omit<BookingContact, "phone" | "doorNumber"> & {
+  phone?: string;
+  doorNumber?: string;
+};
+
 export interface QuoteRequestRecord {
   bookerId: string;
   title: string;
   description: string;
   budgetCents: number;
   currency: "CAD";
-  contact: BookingContact;
+  contact: QuoteContact;
   serviceLocation: QuoteLocation;
   photoPath?: string;
   photoContentType?: ImageMimeType;
@@ -86,7 +91,7 @@ export interface QuoteRequestView {
   selectedQuoteId: string | null;
   isOwner: boolean;
   distanceKm?: number;
-  contact: BookingContact | null;
+  contact: QuoteContact | null;
   quotes?: QuoteView[];
   myQuote?: QuoteView | null;
   availability: Availability | null;
@@ -214,13 +219,13 @@ export async function createQuoteRequest(
     ? quoteRequestPhotoPath(ref.id, photo.contentType)
     : undefined;
   if (photo && photoPath) await saveImage(photoPath, photo.bytes, photo.contentType);
-  const { note, ...contactBase } = input;
-  const contact: BookingContact = {
+  const { note, phone, doorNumber, ...contactBase } = input;
+  const contact: QuoteContact = {
     bookerName: contactBase.bookerName,
     email: contactBase.email,
-    phone: contactBase.phone,
     address: contactBase.address,
-    doorNumber: contactBase.doorNumber,
+    ...(phone ? { phone } : {}),
+    ...(doorNumber ? { doorNumber } : {}),
     ...(note ? { note } : {}),
   };
   const now = new Date();

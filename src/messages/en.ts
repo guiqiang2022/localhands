@@ -448,6 +448,7 @@ export const en = {
       "Enter the maximum you are willing to pay in Canadian dollars.",
     budgetPlaceholder: "125.50",
     phoneHelp: "Optional. Used only to coordinate this quote request.",
+    doorNumberHelp: "Optional. Include an apartment, suite, or unit if it applies.",
     visitTimesTitle: "Preferred visit times",
     availableOnDays: "Available to visit on these days",
     visitTimesHelp:

@@ -328,8 +328,8 @@ function NearbyQuoteCard({
           <p>{t.quoteRequest.contactAfterSelection}</p>
           <span>{request.contact.bookerName}</span>
           <a href={`mailto:${request.contact.email}`}>{request.contact.email}</a>
-          <a href={`tel:${request.contact.phone}`}>{request.contact.phone}</a>
-          <span>{request.contact.address} · {request.contact.doorNumber}</span>
+          {request.contact.phone ? <a href={`tel:${request.contact.phone}`}>{request.contact.phone}</a> : null}
+          <span>{request.contact.address}{request.contact.doorNumber ? ` · ${request.contact.doorNumber}` : ""}</span>
           {request.contact.note ? <span>{t.booking.note}: {request.contact.note}</span> : null}
         </div>
       ) : null}

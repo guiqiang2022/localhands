@@ -94,6 +94,24 @@ describe("nearby quote requests", () => {
     await resetEmulator();
   });
 
+  it("accepts a request without the optional phone and door number", async () => {
+    const booker = await signUpTestUser("No Contact Details");
+    const { phone: _phone, doorNumber: _doorNumber, ...withoutOptional } = baseRequest;
+    void _phone;
+    void _doorNumber;
+    const response = await postQuoteRequest(
+      new Request(`${baseUrl}/api/quote-requests`, {
+        method: "POST",
+        headers: booker.headers,
+        body: JSON.stringify(withoutOptional),
+      }),
+    );
+    expect(response.status).toBe(201);
+    const { request } = (await response.json()) as { request: QuoteRequestView };
+    expect(request.contact?.phone).toBeUndefined();
+    expect(request.contact?.doorNumber).toBeUndefined();
+  });
+
   it("publishes a photo request for its owner and protects its photo", async () => {
     const booker = await signUpTestUser("Alex Booker");
     const near = await signUpTestUser("Near Provider");

@@ -388,6 +388,7 @@ export const zh: Messages = {
     budgetHelp: "填写你愿意支付的最高金额。",
     budgetPlaceholder: "125.50",
     phoneHelp: "选填。仅用于沟通这次询价。",
+    doorNumberHelp: "选填。如适用，请填写公寓、套房或单元号。",
     visitTimesTitle: "期望上门时间",
     availableOnDays: "这些天可以上门",
     visitTimesHelp: "选择你方便在家、提供者可以上门的日子和时间段。",

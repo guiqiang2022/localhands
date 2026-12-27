@@ -69,6 +69,16 @@ describe("quote request validation", () => {
       }).success,
     ).toBe(false);
   });
+
+  it("accepts a quote request without phone or door number", () => {
+    const { phone: _phone, doorNumber: _doorNumber, ...withoutOptional } = request;
+    void _phone;
+    void _doorNumber;
+    expect(quoteRequestInputSchema.safeParse(withoutOptional).success).toBe(true);
+    expect(
+      quoteRequestInputSchema.safeParse({ ...request, phone: "", doorNumber: "" }).success,
+    ).toBe(true);
+  });
 });
 
 describe("quote budget input", () => {

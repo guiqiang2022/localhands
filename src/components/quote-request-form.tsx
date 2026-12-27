@@ -1,0 +1,220 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
+
+import { useAuth } from "@/components/auth-provider";
+import { useI18n } from "@/components/i18n-provider";
+import { ApiClientError, apiRequest } from "@/lib/client/api";
+import { normalizeBudgetToCents } from "@/lib/domain/quote-requests";
+
+export function QuoteRequestForm({
+  initialAddress,
+  initialTitle,
+}: {
+  initialAddress: string;
+  initialTitle: string;
+}) {
+  const { t } = useI18n();
+  const { user, loading: authLoading, getIdToken } = useAuth();
+  const [title, setTitle] = useState(initialTitle);
+  const [description, setDescription] = useState("");
+  const [budget, setBudget] = useState("");
+  const [bookerName, setBookerName] = useState<string | null>(null);
+  const [email, setEmail] = useState<string | null>(null);
+  const [phone, setPhone] = useState("");
+  const [address, setAddress] = useState(initialAddress);
+  const [doorNumber, setDoorNumber] = useState("");
+  const [note, setNote] = useState("");
+  const [photo, setPhoto] = useState<File | null>(null);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const previewRef = useRef<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState(false);
+
+  const bookerNameValue = bookerName ?? user?.displayName ?? "";
+  const emailValue = email ?? user?.email ?? "";
+
+  useEffect(() => () => {
+    if (previewRef.current) URL.revokeObjectURL(previewRef.current);
+  }, []);
+
+  function choosePhoto(file: File | null) {
+    if (previewRef.current) URL.revokeObjectURL(previewRef.current);
+    previewRef.current = file ? URL.createObjectURL(file) : null;
+    setPhoto(file);
+    setPreviewUrl(previewRef.current);
+  }
+
+  async function submit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!user) return;
+    setError(null);
+    const budgetCents = normalizeBudgetToCents(budget);
+    if (budgetCents === null) {
+      setError(t.quoteRequest.budgetInvalid);
+      return;
+    }
+    if (!title.trim() || !description.trim() || !bookerNameValue.trim() || !emailValue.trim() || !phone.trim() || !address.trim() || !doorNumber.trim()) {
+      setError(t.quoteRequest.invalid);
+      return;
+    }
+    setSubmitting(true);
+    try {
+      const token = await getIdToken();
+      const request = {
+        title: title.trim(),
+        description: description.trim(),
+        budgetCents,
+        bookerName: bookerNameValue.trim(),
+        email: emailValue.trim(),
+        phone: phone.trim(),
+        address: address.trim(),
+        doorNumber: doorNumber.trim(),
+        ...(note.trim() ? { note: note.trim() } : {}),
+      };
+      const form = new FormData();
+      form.set("request", JSON.stringify(request));
+      if (photo) form.set("photo", photo);
+      await apiRequest<{ request: { id: string } }>("/api/quote-requests", {
+        method: "POST",
+        token,
+        formData: form,
+      });
+      setSuccess(true);
+    } catch (caught) {
+      if (caught instanceof ApiClientError) {
+        if (caught.code === "ADDRESS_NOT_FOUND") setError(t.quoteRequest.addressNotFound);
+        else if (caught.code === "INVALID_INPUT") setError(t.quoteRequest.invalid);
+        else if (caught.code === "UNAUTHENTICATED") setError(t.quoteRequest.signInTitle);
+        else setError(t.quoteRequest.error);
+      } else setError(t.quoteRequest.error);
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  if (authLoading) {
+    return (
+      <div className="shell quote-request-page">
+        <p role="status" className="loading-line">{t.common.loading}</p>
+      </div>
+    );
+  }
+  if (!user) {
+    const nextParams = new URLSearchParams();
+    if (initialAddress) nextParams.set("address", initialAddress);
+    if (initialTitle) nextParams.set("q", initialTitle);
+    const suffix = nextParams.toString();
+    const next = `/requests/new${suffix ? `?${suffix}` : ""}`;
+    return (
+      <div className="shell quote-request-page">
+        <header className="page-heading">
+          <p className="kicker">{t.quoteRequest.formKicker}</p>
+          <h1>{t.quoteRequest.formTitle}</h1>
+          <p className="page-lead">{t.quoteRequest.formIntro}</p>
+        </header>
+        <section className="panel sign-in-gate" aria-labelledby="quote-signin-title">
+          <h2 id="quote-signin-title">{t.quoteRequest.signInTitle}</h2>
+          <p>{t.quoteRequest.signInBody}</p>
+          <Link href={`/sign-in?next=${encodeURIComponent(next)}`} className="btn btn-primary">
+            {t.quoteRequest.signInCta}
+          </Link>
+        </section>
+      </div>
+    );
+  }
+  if (success) {
+    return (
+      <div className="shell quote-request-page">
+        <section className="panel form-success" role="status">
+          <h1>{t.quoteRequest.successTitle}</h1>
+          <p>{t.quoteRequest.successBody}</p>
+          <div className="form-success-actions">
+            <Link href="/dashboard?view=quotes" className="btn btn-primary">
+              {t.quoteRequest.viewMyQuotes}
+            </Link>
+            <Link href="/" className="btn btn-secondary">{t.nav.findHelp}</Link>
+          </div>
+        </section>
+      </div>
+    );
+  }
+
+  return (
+    <div className="shell quote-request-page">
+      <header className="page-heading">
+        <p className="kicker">{t.quoteRequest.formKicker}</p>
+        <h1>{t.quoteRequest.formTitle}</h1>
+        <p className="page-lead">{t.quoteRequest.formIntro}</p>
+      </header>
+      <form className="panel quote-request-form" onSubmit={(event) => void submit(event)} noValidate>
+        <h2>{t.quoteRequest.formKicker}</h2>
+        <div className="field">
+          <label className="label" htmlFor="quote-title">{t.quoteRequest.title}</label>
+          <input id="quote-title" className="input" value={title} onChange={(event) => { setTitle(event.target.value); setError(null); }} placeholder={t.quoteRequest.titlePlaceholder} maxLength={100} required />
+        </div>
+        <div className="field">
+          <label className="label" htmlFor="quote-description">{t.quoteRequest.description}</label>
+          <textarea id="quote-description" className="textarea" value={description} onChange={(event) => { setDescription(event.target.value); setError(null); }} placeholder={t.quoteRequest.descriptionPlaceholder} maxLength={1000} required />
+          <span className="help">{t.quoteRequest.descriptionHelp}</span>
+        </div>
+        <div className="quote-form-grid">
+          <div className="field">
+            <label className="label" htmlFor="quote-budget">{t.quoteRequest.budget}</label>
+            <input id="quote-budget" className="input" inputMode="decimal" value={budget} onChange={(event) => { setBudget(event.target.value); setError(null); }} placeholder={t.quoteRequest.budgetPlaceholder} required />
+            <span className="help">{t.quoteRequest.budgetHelp}</span>
+          </div>
+          <div className="field">
+            <label className="label" htmlFor="quote-name">{t.booking.name}</label>
+            <input id="quote-name" className="input" value={bookerNameValue} onChange={(event) => setBookerName(event.target.value)} autoComplete="name" required />
+          </div>
+          <div className="field">
+            <label className="label" htmlFor="quote-email">{t.booking.email}</label>
+            <input id="quote-email" className="input" type="email" value={emailValue} onChange={(event) => setEmail(event.target.value)} autoComplete="email" required />
+          </div>
+          <div className="field">
+            <label className="label" htmlFor="quote-phone">{t.booking.phone}</label>
+            <input id="quote-phone" className="input" type="tel" value={phone} onChange={(event) => setPhone(event.target.value)} autoComplete="tel" required />
+          </div>
+          <div className="field">
+            <label className="label" htmlFor="quote-address">{t.booking.address}</label>
+            <input id="quote-address" className="input" value={address} onChange={(event) => setAddress(event.target.value)} autoComplete="street-address" required />
+            <span className="help">{t.booking.addressHelp}</span>
+          </div>
+          <div className="field">
+            <label className="label" htmlFor="quote-door">{t.booking.doorNumber}</label>
+            <input id="quote-door" className="input" value={doorNumber} onChange={(event) => setDoorNumber(event.target.value)} required />
+            <span className="help">{t.booking.doorNumberHelp}</span>
+          </div>
+        </div>
+        <div className="field">
+          <label className="label" htmlFor="quote-note">{t.booking.note}</label>
+          <textarea id="quote-note" className="textarea" value={note} onChange={(event) => setNote(event.target.value)} maxLength={500} />
+          <span className="help">{t.booking.noteHelp}</span>
+        </div>
+        <div className="field">
+          <label className="label" htmlFor="quote-photo">{t.booking.photoLabel}</label>
+          <input id="quote-photo" type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => choosePhoto(event.target.files?.[0] ?? null)} />
+          <span className="help">{t.booking.photoHelp}</span>
+          {previewUrl ? (
+            <figure className="quote-photo-preview">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={previewUrl} alt={t.booking.photoPreviewAlt} />
+              <button type="button" className="btn btn-secondary" onClick={() => choosePhoto(null)}>{t.booking.photoRemove}</button>
+            </figure>
+          ) : null}
+        </div>
+        <p className="help">{t.booking.offlineNote}</p>
+        {error ? <p className="form-error" role="alert">{error}</p> : null}
+        <div className="form-success-actions">
+          <button type="submit" className="btn btn-primary" disabled={submitting}>
+            {submitting ? t.quoteRequest.submitting : t.quoteRequest.submit}
+          </button>
+          <Link href="/" className="btn btn-secondary">{t.nav.findHelp}</Link>
+        </div>
+      </form>
+    </div>
+  );
+}

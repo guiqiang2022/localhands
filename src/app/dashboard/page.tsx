@@ -12,7 +12,11 @@ export default async function DashboardPage({
   const query = await searchParams;
   return (
     <DashboardClient
-      initialView={one(query.view) === "provider" ? "provider" : "booker"}
+      initialView={
+        ["provider", "quotes", "nearby"].includes(one(query.view) ?? "")
+          ? (one(query.view) as "provider" | "quotes" | "nearby")
+          : "booker"
+      }
       appBaseUrl={process.env.APP_BASE_URL ?? "http://localhost:3000"}
     />
   );

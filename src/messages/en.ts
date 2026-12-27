@@ -137,6 +137,7 @@ export const en = {
     emptyBody:
       "Try a wider distance, a different keyword, or another nearby postal code.",
     emptyCta: "Offer your skills",
+    askQuoteCta: "Post a quote request",
     errorTitle: "We couldn't read that search.",
     addressMissing: "Enter a postal code or home address.",
     addressNotFound:
@@ -428,6 +429,104 @@ export const en = {
     contactEmail: "Email",
     contactAddress: "Service address",
     noteFromBooker: "Note from the booker",
+  },
+  quoteRequest: {
+    formKicker: "Ask nearby providers",
+    formTitle: "Tell neighbours what you need",
+    formIntro:
+      "Post your request with a work-object photo and your budget. Providers whose service area covers you can send you a quote.",
+    title: "What do you need help with?",
+    titlePlaceholder: "e.g. Moving a sofa up two flights of stairs",
+    description: "Describe the job",
+    descriptionHelp:
+      "Share size, timing, access, or anything else that affects the price.",
+    descriptionPlaceholder:
+      "Tell providers what needs doing, when, and anything they should know before quoting.",
+    budget: "Your budget (CAD)",
+    budgetHelp:
+      "Enter the maximum you are willing to pay in Canadian dollars.",
+    budgetPlaceholder: "125.50",
+    budgetInvalid:
+      "Enter a budget between CAD $1.00 and $100,000.00, with at most two decimal places.",
+    submit: "Post quote request",
+    submitting: "Posting request…",
+    successTitle: "Your quote request is live.",
+    successBody:
+      "Nearby providers can now see it and send you a quote. You can compare quotes in “My quote requests”.",
+    viewMyQuotes: "View my quote requests",
+    signInTitle: "Sign in to post a quote request",
+    signInBody:
+      "Your search details will stay in the form. Sign in, then post what you need.",
+    signInCta: "Sign in to continue",
+    addressNotFound:
+      "We couldn't find that service address. Check it and try again.",
+    invalid: "Check the highlighted details and try again.",
+    error: "We couldn't post your quote request. Please try again.",
+    tabMine: "My quote requests ({count})",
+    tabNearby: "Nearby requests ({count})",
+    ownerTitle: "My quote requests",
+    ownerIntro:
+      "Compare provider quotes, close requests you no longer need, or select one provider.",
+    emptyMineTitle: "No quote requests yet.",
+    emptyMineBody:
+      "When a nearby search finds no services, post what you need and providers in range can send a quote.",
+    nearbyTitle: "Nearby requests",
+    nearbyIntro:
+      "Open requests within your largest service area: {km} km from your service hub.",
+    nearbyEmptyTitle: "No nearby requests right now.",
+    nearbyEmptyBody:
+      "Check back later. This tab shows requests inside your largest service area.",
+    budgetLabel: "Budget",
+    postedLabel: "Posted",
+    statusOpen: "Open",
+    statusAwarded: "Provider selected",
+    statusClosed: "Closed",
+    quotesCount: "{count} quotes",
+    quotesCountOne: "1 quote",
+    noQuotes: "No quotes yet. Nearby providers can send one while this request is open.",
+    providerQuote: "Provider's quote",
+    quoteMessageLabel: "Message",
+    submittedLabel: "Quote submitted",
+    selectedLabel: "Selected",
+    notSelectedLabel: "Not selected",
+    contactHidden:
+      "Contact details are shared after your quote is selected.",
+    contactAfterSelection:
+      "You were selected. Contact the publisher to arrange the job.",
+    providerContactTitle: "Provider contact",
+    bookerContactTitle: "Publisher contact",
+    selectQuote: "Select this quote",
+    selecting: "Selecting…",
+    confirmSelectTitle: "Select this provider?",
+    confirmSelectBody:
+      "This closes your request. Other providers won't be selected, and the provider's contact details will be shown to you.",
+    confirmSelect: "Yes, select quote",
+    keepChoosing: "Not yet",
+    closeRequest: "Close request",
+    closing: "Closing…",
+    confirmCloseTitle: "Close this request?",
+    confirmCloseBody:
+      "Providers will no longer see it or be able to send quotes.",
+    confirmClose: "Yes, close request",
+    keepOpen: "Keep request open",
+    yourQuote: "Your quote",
+    quoteAmount: "Quote amount (CAD)",
+    quoteAmountPlaceholder: "120.00",
+    quoteMessage: "Message to the publisher",
+    quoteMessageHelp:
+      "Optional. Explain what's included or anything you need to clarify.",
+    quoteMessagePlaceholder: "I can help. This includes the truck and two helpers.",
+    sendQuote: "Send quote",
+    updateQuote: "Update quote",
+    sendingQuote: "Sending quote…",
+    quoteSaved: "Your quote was saved.",
+    quoteInvalidAmount:
+      "Enter an amount between CAD $1.00 and CAD $100,000.00, with at most two decimal places.",
+    quoteError: "We couldn't send your quote. Please try again.",
+    quoteClosed: "This request is no longer accepting quotes.",
+    quoteOutsideArea: "This request is outside your service area.",
+    quoteNotFound: "This request is no longer available.",
+    bookerNameLabel: "Publisher",
   },
   review: {
     title: "Leave a review",

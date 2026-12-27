@@ -54,6 +54,9 @@ export default async function SearchPage({
   }
 
   const count = data?.results.length ?? 0;
+  const quoteParams = new URLSearchParams({ address });
+  if (q) quoteParams.set("q", q);
+  const quoteHref = `/requests/new?${quoteParams.toString()}`;
 
   return (
     <div className="search-page shell">
@@ -115,12 +118,17 @@ export default async function SearchPage({
             <div className="empty-panel panel">
               <h3>{t.search.emptyTitle}</h3>
               <p>{t.search.emptyBody}</p>
-              <Link
-                href="/provider/onboarding"
-                className="btn btn-primary"
-              >
-                {t.search.emptyCta}
-              </Link>
+              <div className="search-empty-actions">
+                <Link href={quoteHref} className="btn btn-primary">
+                  {t.search.askQuoteCta}
+                </Link>
+                <Link
+                  href="/provider/onboarding"
+                  className="btn btn-secondary"
+                >
+                  {t.search.emptyCta}
+                </Link>
+              </div>
             </div>
           ) : (
             <ol className="result-list" aria-label={t.search.resultListLabel}>

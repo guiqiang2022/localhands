@@ -45,6 +45,13 @@ export function bookingPhotoPath(
   return `bookings/${bookingId}/${randomUUID()}.${EXTENSIONS[contentType]}`;
 }
 
+export function quoteRequestPhotoPath(
+  requestId: string,
+  contentType: ImageMimeType,
+): string {
+  return `quote-requests/${requestId}/${randomUUID()}.${EXTENSIONS[contentType]}`;
+}
+
 export function reviewPhotoPath(
   bookingId: string,
   contentType: ImageMimeType,

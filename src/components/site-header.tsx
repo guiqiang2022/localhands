@@ -38,7 +38,7 @@ function BrandMark() {
 
 export function SiteHeader() {
   const { t, locale } = useI18n();
-  const { user, loading, signOutUser } = useAuth();
+  const { user, loading, signOutUser, isProvider } = useAuth();
   const pathname = usePathname() ?? "";
   const router = useRouter();
   const [signingOut, setSigningOut] = useState(false);
@@ -47,6 +47,9 @@ export function SiteHeader() {
     { href: "/search", label: t.nav.findHelp },
     { href: "/provider/onboarding", label: t.nav.offer },
     { href: "/dashboard", label: t.nav.bookings },
+    ...(isProvider
+      ? [{ href: "/service-requests", label: t.nav.serviceRequests }]
+      : []),
   ];
 
   async function handleSignOut() {

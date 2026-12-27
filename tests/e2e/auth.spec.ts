@@ -72,17 +72,17 @@ test("email registration, anonymous guest limit, and re-login to publish", async
   await expect(
     page.getByRole("button", { name: /Requests for me/ }),
   ).toHaveCount(0);
-  await page.goto(`${APP_URL}/dashboard?view=provider`);
+  await page.goto(`${APP_URL}/service-requests`);
   await expect(
     page.getByRole("heading", {
-      name: "Sign in again to offer a service",
+      name: "Sign in to see your bookings",
     }),
   ).toBeVisible();
-  await page.getByRole("link", { name: "Sign in again" }).click();
+  await page.getByRole("link", { name: "Sign in to continue" }).click();
   await page.waitForURL(/\/sign-in\?next=/);
   await expect(
     page.getByRole("heading", {
-      name: "Sign in again to offer a service",
+      name: "Sign in to see your bookings",
     }),
   ).toBeVisible();
   await expect(page.locator("#auth-email")).toBeVisible();

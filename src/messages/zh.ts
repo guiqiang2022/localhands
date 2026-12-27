@@ -11,6 +11,7 @@ export const zh: Messages = {
     findHelp: "找服务",
     offer: "发布手艺",
     bookings: "我的预订",
+    serviceRequests: "服务请求",
     signIn: "登录",
     signOut: "退出登录",
     signedInAs: "当前账户",
@@ -454,6 +455,12 @@ export const zh: Messages = {
     quoteOutsideArea: "这个需求不在你的服务范围内。",
     quoteNotFound: "这个需求已不可用。",
     bookerNameLabel: "发布者",
+  },
+  serviceRequests: {
+    kicker: "提供者请求",
+    title: "服务请求",
+    lead: "在这里查看收到的预订请求，以及你的最大服务范围内邻居发布的询价需求。",
+    tabsLabel: "提供者服务请求",
   },
   review: {
     title: "写评价",

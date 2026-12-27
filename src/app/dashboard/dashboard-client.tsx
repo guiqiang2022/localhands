@@ -5,17 +5,13 @@ import { useEffect, useState } from "react";
 import { useAuth } from "@/components/auth-provider";
 import { BookerBookings } from "@/components/booker-bookings";
 import { useI18n } from "@/components/i18n-provider";
-import { ProviderBookings } from "@/components/provider-bookings";
-import {
-  NearbyQuoteRequestsPanel,
-  QuoteRequestsOwnerPanel,
-} from "@/components/quote-request-dashboard";
+import { QuoteRequestsOwnerPanel } from "@/components/quote-request-dashboard";
 import { apiRequest } from "@/lib/client/api";
 import { interpolate } from "@/lib/i18n/format";
 import type { BookingView } from "@/lib/server/bookings";
 import type { QuoteRequestView } from "@/lib/server/quote-requests";
 
-type DashboardView = "booker" | "provider" | "quotes" | "nearby";
+type DashboardView = "booker" | "quotes";
 
 export function DashboardClient({
   initialView,
@@ -62,7 +58,6 @@ export function DashboardClient({
   return (
     <SignedInDashboard
       initialView={initialView}
-      isAnonymous={user.isAnonymous}
       appBaseUrl={appBaseUrl}
     />
   );
@@ -70,11 +65,9 @@ export function DashboardClient({
 
 function SignedInDashboard({
   initialView,
-  isAnonymous,
   appBaseUrl,
 }: {
   initialView: DashboardView;
-  isAnonymous: boolean;
   appBaseUrl: string;
 }) {
   const { t } = useI18n();
@@ -83,13 +76,7 @@ function SignedInDashboard({
   const [bookerBookings, setBookerBookings] = useState<BookingView[] | null>(
     null,
   );
-  const [providerBookings, setProviderBookings] = useState<
-    BookingView[] | null
-  >(null);
   const [quoteRequests, setQuoteRequests] = useState<QuoteRequestView[] | null>(null);
-  const [nearbyRequests, setNearbyRequests] = useState<QuoteRequestView[] | null>(null);
-  const [maxServiceRadiusKm, setMaxServiceRadiusKm] = useState(0);
-  const [isProvider, setIsProvider] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -99,31 +86,18 @@ function SignedInDashboard({
     void (async () => {
       try {
         const token = await getIdToken();
-        const [me, booked, received, mine, nearby] = await Promise.all([
-          apiRequest<{ isProvider: boolean }>("/api/me", { token }),
+        const [booked, mine] = await Promise.all([
           apiRequest<{ bookings: BookingView[] }>("/api/bookings?role=booker", {
             token,
           }),
-          apiRequest<{ bookings: BookingView[] }>(
-            "/api/bookings?role=provider",
-            { token },
-          ),
           apiRequest<{ requests: QuoteRequestView[] }>(
             "/api/quote-requests?scope=mine",
             { token },
           ),
-          apiRequest<{
-            requests: QuoteRequestView[];
-            maxServiceRadiusKm: number;
-          }>("/api/quote-requests?scope=nearby", { token }),
         ]);
         if (!active) return;
         setBookerBookings(booked.bookings);
-        setProviderBookings(received.bookings);
         setQuoteRequests(mine.requests);
-        setNearbyRequests(nearby.requests);
-        setMaxServiceRadiusKm(nearby.maxServiceRadiusKm);
-        setIsProvider(me.isProvider);
         setError(false);
         setLoading(false);
       } catch {
@@ -170,9 +144,7 @@ function SignedInDashboard({
   if (
     loading &&
     (bookerBookings === null ||
-      providerBookings === null ||
-      quoteRequests === null ||
-      nearbyRequests === null)
+      quoteRequests === null)
   ) {
     return (
       <div className="dashboard-page shell">
@@ -188,9 +160,7 @@ function SignedInDashboard({
   }
 
   const booked = bookerBookings ?? [];
-  const received = providerBookings ?? [];
   const quotes = quoteRequests ?? [];
-  const nearby = nearbyRequests ?? [];
 
   return (
     <div className="dashboard-page shell">
@@ -212,19 +182,6 @@ function SignedInDashboard({
             count: booked.length,
           })}
         </button>
-        {isProvider && (
-          <button
-            type="button"
-            className={`dashboard-tab${view === "provider" ? " is-active" : ""}`}
-            aria-pressed={view === "provider"}
-            onClick={() => setView("provider")}
-          >
-            {interpolate(t.dashboard.tabCount, {
-              label: t.dashboard.providerTab,
-              count: received.length,
-            })}
-          </button>
-        )}
         <button
           type="button"
           className={`dashboard-tab${view === "quotes" ? " is-active" : ""}`}
@@ -233,16 +190,6 @@ function SignedInDashboard({
         >
           {interpolate(t.quoteRequest.tabMine, { count: quotes.length })}
         </button>
-        {isProvider && (
-          <button
-            type="button"
-            className={`dashboard-tab${view === "nearby" ? " is-active" : ""}`}
-            aria-pressed={view === "nearby"}
-            onClick={() => setView("nearby")}
-          >
-            {interpolate(t.quoteRequest.tabNearby, { count: nearby.length })}
-          </button>
-        )}
       </div>
 
       {loading && (
@@ -263,45 +210,7 @@ function SignedInDashboard({
             requests={quotes}
             onChanged={refresh}
           />
-        ) : isAnonymous && view === "provider" ? (
-          <section
-            className="empty-panel panel sign-in-gate"
-            aria-labelledby="dashboard-relogin-title"
-          >
-            <h2 id="dashboard-relogin-title">{t.auth.reloginTitle}</h2>
-            <p>{t.auth.reloginBody}</p>
-            <Link
-              href={`/sign-in?next=${encodeURIComponent("/provider/onboarding")}`}
-              className="btn btn-primary"
-            >
-              {t.auth.reloginCta}
-            </Link>
-          </section>
-        ) : isProvider && view === "provider" ? (
-          <ProviderBookings bookings={received} onChanged={refresh} />
-        ) : isProvider && view === "nearby" ? (
-          <NearbyQuoteRequestsPanel
-            requests={nearby}
-            maxServiceRadiusKm={maxServiceRadiusKm}
-            onChanged={refresh}
-          />
-        ) : !isProvider && view === "nearby" ? (
-          <section className="empty-panel panel">
-            <h2>{t.quoteRequest.nearbyEmptyTitle}</h2>
-            <p>{t.quoteRequest.nearbyEmptyBody}</p>
-          </section>
-        ) : (
-          <section className="empty-panel panel">
-            <h2>{t.dashboard.providerEmptyTitle}</h2>
-            <p>{t.dashboard.providerEmptyBody}</p>
-            <Link
-              href="/provider/onboarding"
-              className="btn btn-primary"
-            >
-              {t.dashboard.offerSkills}
-            </Link>
-          </section>
-        )}
+        ) : null}
       </div>
     </div>
   );

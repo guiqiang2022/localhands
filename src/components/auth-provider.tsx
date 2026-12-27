@@ -30,7 +30,9 @@ import { useI18n } from "@/components/i18n-provider";
 interface AuthContextValue {
   user: User | null;
   loading: boolean;
+  isProvider: boolean;
   authRevision: number;
+  refreshProviderStatus: () => Promise<boolean>;
   getIdToken: (forceRefresh?: boolean) => Promise<string>;
   signInWithGoogle: () => Promise<void>;
   signInWithFacebook: () => Promise<void>;
@@ -46,14 +48,33 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
+  const [isProvider, setIsProvider] = useState(false);
   const [authRevision, setAuthRevision] = useState(0);
   const { locale } = useI18n();
+
+  const refreshProviderStatus = useCallback(async () => {
+    const current = getFirebaseAuth().currentUser;
+    if (!current) {
+      setIsProvider(false);
+      return false;
+    }
+    try {
+      const token = await current.getIdToken();
+      const me = await apiRequest<{ isProvider: boolean }>("/api/me", { token });
+      setIsProvider(Boolean(me.isProvider));
+      return Boolean(me.isProvider);
+    } catch {
+      return false;
+    }
+  }, []);
 
   useEffect(() => {
     const auth = getFirebaseAuth();
     return onAuthStateChanged(auth, (nextUser) => {
       setUser(nextUser);
       setLoading(false);
+      if (!nextUser) setIsProvider(false);
+      void refreshProviderStatus();
       if (nextUser) {
         void nextUser
           .getIdToken()
@@ -67,7 +88,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           .catch(() => undefined);
       }
     });
-  }, [locale]);
+  }, [locale, refreshProviderStatus]);
 
   const getIdToken = useCallback(async (forceRefresh = false) => {
     const current = getFirebaseAuth().currentUser;
@@ -137,6 +158,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     () => ({
       user,
       loading,
+      isProvider,
+      refreshProviderStatus,
       getIdToken,
       signInWithGoogle,
       signInWithFacebook,
@@ -150,6 +173,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [
       user,
       loading,
+      isProvider,
+      refreshProviderStatus,
       getIdToken,
       signInWithGoogle,
       signInWithFacebook,

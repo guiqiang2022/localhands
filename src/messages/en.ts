@@ -10,6 +10,7 @@ export const en = {
     findHelp: "Find help",
     offer: "Offer your skills",
     bookings: "Bookings",
+    serviceRequests: "Service requests",
     signIn: "Sign in",
     signOut: "Sign out",
     signedInAs: "Signed in as",
@@ -528,6 +529,12 @@ export const en = {
     quoteOutsideArea: "This request is outside your service area.",
     quoteNotFound: "This request is no longer available.",
     bookerNameLabel: "Publisher",
+  },
+  serviceRequests: {
+    kicker: "Provider requests",
+    title: "Service requests",
+    lead: "Review bookings sent to you and quote requests from neighbours in your largest service area.",
+    tabsLabel: "Provider service requests",
   },
   review: {
     title: "Leave a review",

@@ -125,7 +125,7 @@ export function ProviderProfileForm({
   onSaved?: (profile: OwnProviderProfile) => void;
 }) {
   const { t, locale } = useI18n();
-  const { getIdToken } = useAuth();
+  const { getIdToken, refreshProviderStatus } = useAuth();
   const [fields, setFields] = useState({
     displayName: initial?.displayName ?? user.displayName ?? "",
     contactEmail: initial?.contactEmail ?? user.email ?? "",
@@ -421,6 +421,7 @@ export function ProviderProfileForm({
       });
       setRevision(result.profile.revision);
       setSaved(true);
+      void refreshProviderStatus();
       onSaved?.(result.profile);
     } catch (error) {
       let message = t.providerForm.errors.generic;
@@ -476,10 +477,7 @@ export function ProviderProfileForm({
             <Link href={`/providers/${user.uid}`} className="btn btn-primary">
               {t.providerForm.viewListing}
             </Link>
-            <Link
-              href="/dashboard?view=provider"
-              className="btn btn-secondary"
-            >
+            <Link href="/service-requests" className="btn btn-secondary">
               {t.providerForm.goToBookings}
             </Link>
           </div>

@@ -397,11 +397,11 @@ test("complete neighbourhood booking, confirmation, notification and review jour
   expect(createdMail?.html).not.toContain("Please ring the bell.");
 
   // The provider sees the request and its contact information, then confirms an arrival time.
-  await providerPage.goto(`${APP_URL}/dashboard?view=provider`);
+  await providerPage.goto(`${APP_URL}/service-requests`);
   await expect(
     providerPage.getByRole("heading", {
       level: 1,
-      name: "Your bookings",
+      name: "Service requests",
     }),
   ).toBeVisible();
   await expect(
@@ -618,7 +618,7 @@ test("complete neighbourhood booking, confirmation, notification and review jour
   expect(rescheduledMail?.text).toContain("previously confirmed");
 
   // The provider reviews the new time and confirms it again.
-  await providerPage.goto(`${APP_URL}/dashboard?view=provider`);
+  await providerPage.goto(`${APP_URL}/service-requests`);
   const rescheduledProviderCard = providerPage.locator(".booking-card").first();
   await expect(
     rescheduledProviderCard.locator(".status-badge"),

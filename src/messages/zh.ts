@@ -386,6 +386,7 @@ export const zh: Messages = {
     budget: "预算金额（加元 CAD）",
     budgetHelp: "填写你愿意支付的最高金额。",
     budgetPlaceholder: "125.50",
+    phoneHelp: "选填。仅用于沟通这次询价。",
     budgetInvalid: "请输入 CAD $1.00 至 CAD $100,000.00 之间的预算，最多两位小数。",
     submit: "发布询价需求",
     submitting: "正在发布…",

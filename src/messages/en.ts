@@ -446,6 +446,7 @@ export const en = {
     budgetHelp:
       "Enter the maximum you are willing to pay in Canadian dollars.",
     budgetPlaceholder: "125.50",
+    phoneHelp: "Optional. Used only to coordinate this quote request.",
     budgetInvalid:
       "Enter a budget between CAD $1.00 and $100,000.00, with at most two decimal places.",
     submit: "Post quote request",

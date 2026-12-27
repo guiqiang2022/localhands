@@ -19,13 +19,12 @@ export function QuoteRequestForm({
   const { user, loading: authLoading, getIdToken } = useAuth();
   const [title, setTitle] = useState(initialTitle);
   const [description, setDescription] = useState("");
-  const [budget, setBudget] = useState("");
+  const [budget, setBudget] = useState("100.00");
   const [bookerName, setBookerName] = useState<string | null>(null);
   const [email, setEmail] = useState<string | null>(null);
   const [phone, setPhone] = useState("");
   const [address, setAddress] = useState(initialAddress);
   const [doorNumber, setDoorNumber] = useState("");
-  const [note, setNote] = useState("");
   const [photo, setPhoto] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const previewRef = useRef<string | null>(null);
@@ -72,7 +71,6 @@ export function QuoteRequestForm({
         phone: phone.trim(),
         address: address.trim(),
         doorNumber: doorNumber.trim(),
-        ...(note.trim() ? { note: note.trim() } : {}),
       };
       const form = new FormData();
       form.set("request", JSON.stringify(request));
@@ -135,7 +133,6 @@ export function QuoteRequestForm({
             <Link href="/dashboard?view=quotes" className="btn btn-primary">
               {t.quoteRequest.viewMyQuotes}
             </Link>
-            <Link href="/" className="btn btn-secondary">{t.nav.findHelp}</Link>
           </div>
         </section>
       </div>
@@ -176,7 +173,8 @@ export function QuoteRequestForm({
           </div>
           <div className="field">
             <label className="label" htmlFor="quote-phone">{t.booking.phone}</label>
-            <input id="quote-phone" className="input" type="tel" value={phone} onChange={(event) => setPhone(event.target.value)} autoComplete="tel" required />
+            <input id="quote-phone" className="input" type="tel" value={phone} onChange={(event) => setPhone(event.target.value)} autoComplete="tel" required aria-describedby="quote-phone-help" />
+            <span className="help" id="quote-phone-help">{t.quoteRequest.phoneHelp}</span>
           </div>
           <div className="field">
             <label className="label" htmlFor="quote-address">{t.booking.address}</label>
@@ -190,21 +188,35 @@ export function QuoteRequestForm({
           </div>
         </div>
         <div className="field">
-          <label className="label" htmlFor="quote-note">{t.booking.note}</label>
-          <textarea id="quote-note" className="textarea" value={note} onChange={(event) => setNote(event.target.value)} maxLength={500} />
-          <span className="help">{t.booking.noteHelp}</span>
-        </div>
-        <div className="field">
-          <label className="label" htmlFor="quote-photo">{t.booking.photoLabel}</label>
-          <input id="quote-photo" type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => choosePhoto(event.target.files?.[0] ?? null)} />
+          <span className="label">{t.booking.photoLabel}</span>
           <span className="help">{t.booking.photoHelp}</span>
-          {previewUrl ? (
-            <figure className="quote-photo-preview">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={previewUrl} alt={t.booking.photoPreviewAlt} />
-              <button type="button" className="btn btn-secondary" onClick={() => choosePhoto(null)}>{t.booking.photoRemove}</button>
-            </figure>
-          ) : null}
+          <div className="photo-upload quote-photo-upload">
+            {previewUrl ? (
+              <figure className="quote-photo-preview">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={previewUrl} alt={t.booking.photoPreviewAlt} />
+              </figure>
+            ) : (
+              <div className="photo-placeholder" aria-hidden="true">+</div>
+            )}
+            <div className="photo-controls">
+              <label className="btn btn-secondary photo-button" htmlFor="quote-photo">
+                {photo ? t.booking.photoChange : t.booking.photoChoose}
+                <input
+                  id="quote-photo"
+                  className="visually-hidden"
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  onChange={(event) => choosePhoto(event.target.files?.[0] ?? null)}
+                />
+              </label>
+              {photo ? (
+                <button type="button" className="btn btn-secondary" onClick={() => choosePhoto(null)}>
+                  {t.booking.photoRemove}
+                </button>
+              ) : null}
+            </div>
+          </div>
         </div>
         <p className="help">{t.booking.offlineNote}</p>
         {error ? <p className="form-error" role="alert">{error}</p> : null}
@@ -212,7 +224,6 @@ export function QuoteRequestForm({
           <button type="submit" className="btn btn-primary" disabled={submitting}>
             {submitting ? t.quoteRequest.submitting : t.quoteRequest.submit}
           </button>
-          <Link href="/" className="btn btn-secondary">{t.nav.findHelp}</Link>
         </div>
       </form>
     </div>

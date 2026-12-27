@@ -449,6 +449,7 @@ export const en = {
     budgetPlaceholder: "125.50",
     phoneHelp: "Optional. Used only to coordinate this quote request.",
     visitTimesTitle: "Preferred visit times",
+    availableOnDays: "Available to visit on these days",
     visitTimesHelp:
       "Choose the days and times you can be home for a provider to visit.",
     visitTimesEmpty: "No visit times specified.",

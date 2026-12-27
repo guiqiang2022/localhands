@@ -389,6 +389,7 @@ export const zh: Messages = {
     budgetPlaceholder: "125.50",
     phoneHelp: "选填。仅用于沟通这次询价。",
     visitTimesTitle: "期望上门时间",
+    availableOnDays: "这些天可以上门",
     visitTimesHelp: "选择你方便在家、提供者可以上门的日子和时间段。",
     visitTimesEmpty: "未填写上门时间。",
     budgetInvalid: "请输入 CAD $1.00 至 CAD $100,000.00 之间的预算，最多两位小数。",

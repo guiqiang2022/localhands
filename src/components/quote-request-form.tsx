@@ -234,7 +234,7 @@ export function QuoteRequestForm({
                       checked={window.enabled}
                       onChange={(event) => updateWindow(dayType, { enabled: event.target.checked })}
                     />
-                    <span>{t.providerForm.available}</span>
+                    <span>{t.quoteRequest.availableOnDays}</span>
                   </label>
                   <div className="time-row">
                     <div className="field">

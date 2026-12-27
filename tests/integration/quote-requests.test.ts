@@ -20,6 +20,10 @@ const baseRequest = {
   address: "M5V 2T6",
   doorNumber: "Unit 7",
   note: "Ring the bell.",
+  availability: {
+    weekday: { enabled: true, start: "09:00", end: "17:00" },
+    weekend: { enabled: true, start: "10:00", end: "16:00" },
+  },
 };
 
 async function createRequest(user: TestUser, withPhoto = false): Promise<QuoteRequestView> {

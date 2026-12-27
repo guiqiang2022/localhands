@@ -17,6 +17,10 @@ const request = {
   phone: "+1 416 555 0100",
   address: "123 King St W, Toronto, ON",
   doorNumber: "Unit 7",
+  availability: {
+    weekday: { enabled: true, start: "09:00", end: "17:00" },
+    weekend: { enabled: true, start: "10:00", end: "16:00" },
+  },
 };
 
 describe("quote request validation", () => {
@@ -51,6 +55,19 @@ describe("quote request validation", () => {
     expect(quoteInquirySchema.safeParse({ amountCents: 8900 }).success).toBe(true);
     expect(quoteInquirySchema.safeParse({ amountCents: 8900, message: "x".repeat(501) }).success).toBe(false);
     expect(quoteInquirySchema.safeParse({ amountCents: 0 }).success).toBe(false);
+  });
+
+  it("accepts weekly visit windows and rejects an enabled window whose end is not after its start", () => {
+    expect(quoteRequestInputSchema.safeParse(request).success).toBe(true);
+    expect(
+      quoteRequestInputSchema.safeParse({
+        ...request,
+        availability: {
+          weekday: { enabled: true, start: "17:00", end: "09:00" },
+          weekend: { enabled: false, start: "10:00", end: "16:00" },
+        },
+      }).success,
+    ).toBe(false);
   });
 });
 

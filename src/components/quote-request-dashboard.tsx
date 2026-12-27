@@ -67,6 +67,21 @@ function statusLabel(request: QuoteRequestView, t: ReturnType<typeof useI18n>["t
   return t.quoteRequest.statusOpen;
 }
 
+function VisitTimes({ request }: { request: QuoteRequestView }) {
+  const { t } = useI18n();
+  const availability = request.availability;
+  if (!availability) return <p className="help">{t.quoteRequest.visitTimesEmpty}</p>;
+  const windows = (["weekday", "weekend"] as const)
+    .filter((dayType) => availability[dayType].enabled)
+    .map((dayType) => `${dayType === "weekday" ? t.providerForm.weekday : t.providerForm.weekend}: ${availability[dayType].start}–${availability[dayType].end}`);
+  return (
+    <div className="quote-visit-times quote-card-meta">
+      <strong>{t.quoteRequest.visitTimesTitle}:</strong>
+      {windows.length > 0 ? windows.map((text) => <span key={text}>{text}</span>) : <span>{t.quoteRequest.visitTimesEmpty}</span>}
+    </div>
+  );
+}
+
 function quoteStatusLabel(status: QuoteView["status"], t: ReturnType<typeof useI18n>["t"]) {
   if (status === "selected") return t.quoteRequest.selectedLabel;
   if (status === "not_selected") return t.quoteRequest.notSelectedLabel;
@@ -136,6 +151,7 @@ function OwnerQuoteCard({
         <span>{quotes.length === 1 ? t.quoteRequest.quotesCountOne : interpolate(t.quoteRequest.quotesCount, { count: quotes.length })}</span>
       </div>
       <p className="quote-card-description">{request.description}</p>
+      <VisitTimes request={request} />
       {request.hasPhoto ? <ProtectedQuotePhoto requestId={request.id} alt={request.title} /> : null}
       {quotes.length === 0 ? (
         <p className="help">{t.quoteRequest.noQuotes}</p>
@@ -304,6 +320,7 @@ function NearbyQuoteCard({
         <span><strong>{t.quoteRequest.postedLabel}:</strong> {postedDate(request.createdAt, locale)}</span>
       </div>
       <p className="quote-card-description">{request.description}</p>
+      <VisitTimes request={request} />
       {request.hasPhoto ? <ProtectedQuotePhoto requestId={request.id} alt={request.title} /> : null}
       {assigned && request.contact ? (
         <div className="quote-contact-block">

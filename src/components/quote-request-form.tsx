@@ -7,6 +7,14 @@ import { useAuth } from "@/components/auth-provider";
 import { useI18n } from "@/components/i18n-provider";
 import { ApiClientError, apiRequest } from "@/lib/client/api";
 import { normalizeBudgetToCents } from "@/lib/domain/quote-requests";
+import type { Availability } from "@/lib/domain/types";
+
+function defaultVisitAvailability(): Availability {
+  return {
+    weekday: { enabled: true, start: "09:00", end: "17:00" },
+    weekend: { enabled: true, start: "10:00", end: "16:00" },
+  };
+}
 
 export function QuoteRequestForm({
   initialAddress,
@@ -25,6 +33,7 @@ export function QuoteRequestForm({
   const [phone, setPhone] = useState("");
   const [address, setAddress] = useState(initialAddress);
   const [doorNumber, setDoorNumber] = useState("");
+  const [availability, setAvailability] = useState<Availability>(defaultVisitAvailability);
   const [photo, setPhoto] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const previewRef = useRef<string | null>(null);
@@ -46,6 +55,17 @@ export function QuoteRequestForm({
     setPreviewUrl(previewRef.current);
   }
 
+  function updateWindow(
+    dayType: keyof Availability,
+    patch: Partial<Availability[keyof Availability]>,
+  ) {
+    setAvailability((current) => ({
+      ...current,
+      [dayType]: { ...current[dayType], ...patch },
+    }));
+    setError(null);
+  }
+
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!user) return;
@@ -53,6 +73,15 @@ export function QuoteRequestForm({
     const budgetCents = normalizeBudgetToCents(budget);
     if (budgetCents === null) {
       setError(t.quoteRequest.budgetInvalid);
+      return;
+    }
+    if (
+      (availability.weekday.enabled &&
+        !(availability.weekday.start < availability.weekday.end)) ||
+      (availability.weekend.enabled &&
+        !(availability.weekend.start < availability.weekend.end))
+    ) {
+      setError(t.providerForm.errors.timeRange);
       return;
     }
     if (!title.trim() || !description.trim() || !bookerNameValue.trim() || !emailValue.trim() || !phone.trim() || !address.trim() || !doorNumber.trim()) {
@@ -71,6 +100,7 @@ export function QuoteRequestForm({
         phone: phone.trim(),
         address: address.trim(),
         doorNumber: doorNumber.trim(),
+        availability,
       };
       const form = new FormData();
       form.set("request", JSON.stringify(request));
@@ -187,6 +217,55 @@ export function QuoteRequestForm({
             <span className="help">{t.booking.doorNumberHelp}</span>
           </div>
         </div>
+<fieldset className="quote-visit-times">
+          <legend className="label">{t.quoteRequest.visitTimesTitle}</legend>
+          <p className="help">{t.quoteRequest.visitTimesHelp}</p>
+          <div className="availability-grid">
+            {(["weekday", "weekend"] as Array<keyof Availability>).map((dayType) => {
+              const window = availability[dayType];
+              const title = dayType === "weekday" ? t.providerForm.weekday : t.providerForm.weekend;
+              return (
+                <fieldset className="availability-card" key={dayType}>
+                  <legend>{title}</legend>
+                  <label className="checkbox-row" htmlFor={`quote-visit-${dayType}-enabled`}>
+                    <input
+                      id={`quote-visit-${dayType}-enabled`}
+                      type="checkbox"
+                      checked={window.enabled}
+                      onChange={(event) => updateWindow(dayType, { enabled: event.target.checked })}
+                    />
+                    <span>{t.providerForm.available}</span>
+                  </label>
+                  <div className="time-row">
+                    <div className="field">
+                      <label className="label" htmlFor={`quote-visit-${dayType}-start`}>{t.providerForm.start}</label>
+                      <input
+                        id={`quote-visit-${dayType}-start`}
+                        className="input"
+                        type="time"
+                        required={window.enabled}
+                        value={window.start}
+                        onChange={(event) => updateWindow(dayType, { start: event.target.value })}
+                      />
+                    </div>
+                    <div className="field">
+                      <label className="label" htmlFor={`quote-visit-${dayType}-end`}>{t.providerForm.end}</label>
+                      <input
+                        id={`quote-visit-${dayType}-end`}
+                        className="input"
+                        type="time"
+                        required={window.enabled}
+                        value={window.end}
+                        onChange={(event) => updateWindow(dayType, { end: event.target.value })}
+                      />
+                    </div>
+                  </div>
+                </fieldset>
+              );
+            })}
+          </div>
+        </fieldset>
+
         <div className="field">
           <span className="label">{t.booking.photoLabel}</span>
           <span className="help">{t.booking.photoHelp}</span>

@@ -1,5 +1,6 @@
 import { haversineKm } from "@/lib/domain/geo";
 import type { ImageMimeType } from "@/lib/domain/image";
+import type { Availability } from "@/lib/domain/types";
 import {
   formatServiceArea,
   isQuoteReachable,
@@ -38,6 +39,7 @@ export interface QuoteRequestRecord {
   serviceLocation: QuoteLocation;
   photoPath?: string;
   photoContentType?: ImageMimeType;
+  availability: Availability;
   status: QuoteStatus;
   selectedQuoteId?: string;
   selectedAt?: unknown;
@@ -87,6 +89,7 @@ export interface QuoteRequestView {
   contact: BookingContact | null;
   quotes?: QuoteView[];
   myQuote?: QuoteView | null;
+  availability: Availability | null;
 }
 
 export interface PreparedQuotePhoto {
@@ -151,6 +154,7 @@ function baseView(id: string, data: QuoteRequestRecord): QuoteRequestView {
     contact: null,
     quotes: undefined,
     myQuote: null,
+    availability: data.availability ?? null,
   };
 }
 
@@ -236,6 +240,7 @@ export async function createQuoteRequest(
       ? { photoPath, photoContentType: photo.contentType }
       : {}),
     status: "open",
+    availability: input.availability,
     createdAt: now,
     updatedAt: now,
   };

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isValidTimeWindow } from "./availability";
 
 export const QUOTE_BUDGET_MIN_CENTS = 100;
 export const QUOTE_BUDGET_MAX_CENTS = 10_000_000;
@@ -12,6 +13,27 @@ const moneySchema = z
   .int()
   .min(QUOTE_BUDGET_MIN_CENTS)
   .max(QUOTE_BUDGET_MAX_CENTS);
+
+const visitWindowSchema = z
+  .object({
+    enabled: z.boolean(),
+    start: z.string().trim().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/),
+    end: z.string().trim().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/),
+  })
+  .strict()
+  .superRefine((window, ctx) => {
+    if (window.enabled && !isValidTimeWindow(window)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["end"],
+        message: "The end time must be later than the start time.",
+      });
+    }
+  });
+
+export const visitAvailabilitySchema = z
+  .object({ weekday: visitWindowSchema, weekend: visitWindowSchema })
+  .strict();
 
 export const quoteRequestInputSchema = z
   .object({
@@ -29,6 +51,7 @@ export const quoteRequestInputSchema = z
     address: z.string().trim().min(5).max(200),
     doorNumber: z.string().trim().min(1).max(40),
     note: z.string().trim().max(500).optional(),
+    availability: visitAvailabilitySchema,
   })
   .strict();
 export type QuoteRequestInput = z.infer<typeof quoteRequestInputSchema>;

@@ -2,12 +2,21 @@
 
 import { useI18n } from "@/components/i18n-provider";
 
-const HOURS = Array.from({ length: 24 }, (_, hour) => String(hour).padStart(2, "0"));
-const MINUTES = Array.from({ length: 60 }, (_, minute) => String(minute).padStart(2, "0"));
+const HOURS = Array.from({ length: 11 }, (_, index) => String(index + 8).padStart(2, "0"));
+const MINUTES = ["00", "30"];
 
 function splitTime(value: string): { hour: string; minute: string } {
-  const match = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(value);
-  return match ? { hour: match[1], minute: match[2] } : { hour: "09", minute: "00" };
+  const match = /^(\d{2}):(\d{2})$/.exec(value);
+  if (!match) return { hour: "08", minute: "00" };
+  const hourNumber = Number(match[1]);
+  const minuteNumber = Number(match[2]);
+  if (hourNumber < 0 || hourNumber > 23 || minuteNumber < 0 || minuteNumber > 59) {
+    return { hour: "08", minute: "00" };
+  }
+  return {
+    hour: String(Math.min(18, Math.max(8, hourNumber))).padStart(2, "0"),
+    minute: minuteNumber >= 30 ? "30" : "00",
+  };
 }
 
 export function TimeSelect({

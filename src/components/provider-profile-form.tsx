@@ -28,6 +28,7 @@ import type {
 } from "@/lib/server/providers";
 import { useAuth } from "./auth-provider";
 import { useI18n } from "./i18n-provider";
+import { TimeSelect } from "./time-select";
 
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 const ALLOWED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
@@ -1011,66 +1012,34 @@ export function ProviderProfileForm({
                                 <span>{t.providerForm.available}</span>
                               </label>
                               <div className="time-row">
-                                <div className="field">
-                                  <label
-                                    className="label"
-                                    htmlFor={`${prefix}-${dayType}-start`}
-                                  >
-                                    {t.providerForm.start}
-                                  </label>
-                                  <input
-                                    id={`${prefix}-${dayType}-start`}
-                                    name={`${dayType}Start`}
-                                    className="input"
-                                    type="time"
-                                    required={window.enabled}
-                                    value={window.start}
-                                    onChange={(event) =>
-                                      updateWindow(key, dayType, {
-                                        start: event.target.value,
-                                      })
-                                    }
-                                    aria-invalid={
-                                      Boolean(error("availability")) ||
-                                      undefined
-                                    }
-                                    aria-errormessage={
-                                      error("availability")
-                                        ? errorId("availability")
-                                        : undefined
-                                    }
-                                  />
-                                </div>
-                                <div className="field">
-                                  <label
-                                    className="label"
-                                    htmlFor={`${prefix}-${dayType}-end`}
-                                  >
-                                    {t.providerForm.end}
-                                  </label>
-                                  <input
-                                    id={`${prefix}-${dayType}-end`}
-                                    name={`${dayType}End`}
-                                    className="input"
-                                    type="time"
-                                    required={window.enabled}
-                                    value={window.end}
-                                    onChange={(event) =>
-                                      updateWindow(key, dayType, {
-                                        end: event.target.value,
-                                      })
-                                    }
-                                    aria-invalid={
-                                      Boolean(error("availability")) ||
-                                      undefined
-                                    }
-                                    aria-errormessage={
-                                      error("availability")
-                                        ? errorId("availability")
-                                        : undefined
-                                    }
-                                  />
-                                </div>
+                                <TimeSelect
+                                  id={`${prefix}-${dayType}-start`}
+                                  label={t.providerForm.start}
+                                  value={window.start}
+                                  onChange={(start) =>
+                                    updateWindow(key, dayType, { start })
+                                  }
+                                  invalid={Boolean(error("availability"))}
+                                  describedBy={
+                                    error("availability")
+                                      ? errorId("availability")
+                                      : undefined
+                                  }
+                                />
+                                <TimeSelect
+                                  id={`${prefix}-${dayType}-end`}
+                                  label={t.providerForm.end}
+                                  value={window.end}
+                                  onChange={(end) =>
+                                    updateWindow(key, dayType, { end })
+                                  }
+                                  invalid={Boolean(error("availability"))}
+                                  describedBy={
+                                    error("availability")
+                                      ? errorId("availability")
+                                      : undefined
+                                  }
+                                />
                               </div>
                             </fieldset>
                           );

@@ -2686,6 +2686,24 @@ img {
   border: 0;
 }
 
+.time-select-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: 0.35rem;
+  align-items: center;
+}
+
+.time-select-row > span {
+  color: var(--ink);
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+
+.time-select {
+  min-width: 0;
+  padding-inline: 0.55rem;
+}
+
 .quote-photo {
   width: min(100%, 22rem);
   max-height: 18rem;

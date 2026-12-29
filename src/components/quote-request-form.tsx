@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { useAuth } from "@/components/auth-provider";
 import { useI18n } from "@/components/i18n-provider";
+import { TimeSelect } from "@/components/time-select";
 import { ApiClientError, apiRequest } from "@/lib/client/api";
 import { normalizeBudgetToCents } from "@/lib/domain/quote-requests";
 import type { Availability } from "@/lib/domain/types";
@@ -36,7 +37,7 @@ const fieldIds: Record<FieldKey, string> = {
   phone: "quote-phone",
   address: "quote-address",
   doorNumber: "quote-door",
-  visitTimes: "quote-visit-weekday-end",
+  visitTimes: "quote-visit-weekday-end-hour",
 };
 
 export function QuoteRequestForm({
@@ -348,32 +349,22 @@ export function QuoteRequestForm({
                     <span>{t.quoteRequest.availableOnDays}</span>
                   </label>
                   <div className="time-row">
-                    <div className="field">
-                      <label className="label" htmlFor={`quote-visit-${dayType}-start`}>{t.providerForm.start}</label>
-                      <input
-                        id={`quote-visit-${dayType}-start`}
-                        className="input"
-                        type="time"
-                        required={window.enabled}
-                        value={window.start}
-                        onChange={(event) => updateWindow(dayType, { start: event.target.value })}
-                        aria-invalid={Boolean(fieldErrors.visitTimes) || undefined}
-                        aria-describedby={fieldErrors.visitTimes ? "quote-visit-weekday-end-error" : undefined}
-                      />
-                    </div>
-                    <div className="field">
-                      <label className="label" htmlFor={`quote-visit-${dayType}-end`}>{t.providerForm.end}</label>
-                      <input
-                        id={`quote-visit-${dayType}-end`}
-                        className="input"
-                        type="time"
-                        required={window.enabled}
-                        value={window.end}
-                        onChange={(event) => updateWindow(dayType, { end: event.target.value })}
-                        aria-invalid={Boolean(fieldErrors.visitTimes) || undefined}
-                        aria-describedby={fieldErrors.visitTimes ? "quote-visit-weekday-end-error" : undefined}
-                      />
-                    </div>
+                    <TimeSelect
+                      id={`quote-visit-${dayType}-start`}
+                      label={t.providerForm.start}
+                      value={window.start}
+                      onChange={(start) => updateWindow(dayType, { start })}
+                      invalid={Boolean(fieldErrors.visitTimes)}
+                      describedBy="quote-visit-weekday-end-hour-error"
+                    />
+                    <TimeSelect
+                      id={`quote-visit-${dayType}-end`}
+                      label={t.providerForm.end}
+                      value={window.end}
+                      onChange={(end) => updateWindow(dayType, { end })}
+                      invalid={Boolean(fieldErrors.visitTimes)}
+                      describedBy="quote-visit-weekday-end-hour-error"
+                    />
                   </div>
                 </fieldset>
               );

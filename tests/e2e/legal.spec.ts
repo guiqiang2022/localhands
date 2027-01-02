@@ -12,7 +12,7 @@ test("publishes privacy and data deletion instructions in both locales", async (
   ).toBeVisible();
   await expect(englishPage.locator(".legal-updated time")).toHaveAttribute(
     "datetime",
-    "2026-12-26",
+    "2027-01-02",
   );
   await expect(
     englishPage.locator(".legal-contact-actions .legal-email"),
@@ -31,6 +31,15 @@ test("publishes privacy and data deletion instructions in both locales", async (
       name: "Delete your LocalHands data",
     }),
   ).toBeVisible();
+  await expect(
+    englishPage.getByRole("heading", { name: "How to request account deletion" }),
+  ).toBeVisible();
+  await expect(
+    englishPage.getByRole("heading", { name: "What is deleted and what is kept" }),
+  ).toBeVisible();
+  await expect(englishPage.getByText("within 30 days", { exact: false }).first()).toBeVisible();
+  await expect(englishPage.getByText("up to 24 months", { exact: false }).first()).toBeVisible();
+  await expect(englishPage.getByText("up to 90 days", { exact: false }).first()).toBeVisible();
   await expect(
     englishPage.getByRole("link", { name: "Email a deletion request" }),
   ).toHaveAttribute(
@@ -63,6 +72,12 @@ test("publishes privacy and data deletion instructions in both locales", async (
       level: 1,
       name: "删除你的 LocalHands 数据",
     }),
+  ).toBeVisible();
+  await expect(
+    chinesePage.getByRole("heading", { name: "如何请求删除账号" }),
+  ).toBeVisible();
+  await expect(
+    chinesePage.getByRole("heading", { name: "哪些数据会被删除或保留" }),
   ).toBeVisible();
   await expect(
     chinesePage.getByRole("link", { name: "发送删除请求邮件" }),

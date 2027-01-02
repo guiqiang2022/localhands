@@ -585,7 +585,7 @@ export const en = {
     title: "Privacy Policy",
     lead: "This policy explains what information LocalHands collects, why we use it, when we share it, and the choices and deletion rights you have.",
     updatedLabel: "Last updated",
-    updated: "December 26, 2026",
+    updated: "January 2, 2027",
     sections: [
       {
         heading: "1. About LocalHands",
@@ -648,9 +648,9 @@ export const en = {
         paragraphs: [],
         bullets: [
           "Account and profile information is kept while your account is active.",
-          "Provider listings and photos are kept until you remove them or request deletion. Published reviews remain public until removed, deleted or processed as part of an account deletion request.",
-          "Booking information is kept as needed to provide the service and to handle disputes, safety, fraud prevention and legal obligations. After a deletion request, contact details and account links are deleted or de-identified where retention is still necessary.",
-          "Backups and provider logs are deleted or overwritten according to our service providers' backup and log retention cycles.",
+          "Provider listings and photos are kept until you remove them or request deletion. Published reviews remain public until removed or deleted. After an account deletion request, we delete the review and its photos; where review content must remain for the other party's service history, we remove identifying details and keep the de-identified content for no more than 24 months.",
+          "Booking information is kept as needed to provide the service and to handle disputes, safety, fraud prevention and legal obligations. After a verified deletion request, we delete or de-identify contact details and account links. Basic booking facts may be kept for up to 24 months after deletion, then deleted or anonymized.",
+          "Backups and service-provider logs are deleted or overwritten within up to 90 days under the provider's backup and log retention cycle.",
         ],
       },
       {
@@ -699,7 +699,21 @@ export const en = {
     title: "Delete your LocalHands data",
     lead: "You can ask us to delete your LocalHands account and associated personal information. This page explains how to submit a request and what happens next.",
     updatedLabel: "Last updated",
-    updated: "December 26, 2026",
+    updated: "January 2, 2027",
+    quickTitle: "How to request account deletion",
+    quickEmailAction: "Start a deletion request",
+    quickSteps: [
+      "Email guiqiang2022@gmail.com from the email address linked to your LocalHands account. Include that email address and use the subject “LocalHands data deletion request”.",
+      "For an anonymous account, include a booking reference, provider name, or browser/device details so we can locate the account.",
+      "Tell us that you want to delete your LocalHands account and associated data. We may verify account control, aim to complete verified requests within 30 days, and will confirm by email.",
+    ],
+    quickRetentionTitle: "What is deleted and what is kept",
+    quickRetention: [
+      "Deleted after verification (normally within 30 days): your LocalHands and Firebase account, user profile, provider profile, service listings and work photos, contact details, private booking photos, and your review and review photos, or identifying details in review content that must remain for the other party's service history.",
+      "Kept for up to 24 months after deletion: basic booking facts (service, date, status and price snapshot) needed for the other party's booking history, disputes, fraud prevention or legal obligations. De-identified review content may be kept for up to 24 months for service history.",
+      "Kept for up to 90 days: backups and service-provider logs, which are deleted or overwritten on their normal backup cycle.",
+      "Kept only for the period required by law: records subject to a legal retention obligation. Emails already delivered remain in the recipient's mailbox until they delete them.",
+    ],
     sections: [
       {
         heading: "1. What you can request",
@@ -727,7 +741,7 @@ export const en = {
           "Your Firebase Authentication account and LocalHands user profile.",
           "Your provider profile, service listings and uploaded work photos.",
           "Private booking photos and optional review photos.",
-          "Your review, or identifying details in it where the content must be retained for the other party's service history.",
+          "Your review and review photos; where review content must remain for the other party's service history, we remove your name and other identifying details from it.",
           "Contact details and account links in booking records that are not required to be retained.",
         ],
       },
@@ -737,9 +751,10 @@ export const en = {
           "We may need to retain limited records after deleting your account. Where retention is required or justified, we delete or de-identify contact details and account identifiers where possible.",
         ],
         bullets: [
-          "Basic booking facts (such as service, date, status and price snapshot) may be kept to preserve the other party's booking history, resolve disputes, prevent fraud or abuse, and meet legal obligations.",
-          "Backups and service-provider logs are removed or overwritten according to the provider's backup and log retention cycle rather than immediately.",
-          "Emails already delivered to another person remain in that recipient's mailbox and are outside our control.",
+          "Basic booking facts (such as service, date, status and price snapshot) may be kept for up to 24 months after deletion to preserve the other party's booking history, resolve disputes, prevent fraud or abuse, and meet legal obligations, then deleted or anonymized.",
+          "De-identified review content retained for service history may be kept for up to 24 months after deletion.",
+          "Backups and service-provider logs are removed or overwritten within up to 90 days under the provider's backup and log retention cycle.",
+          "Emails already delivered to another person remain in that recipient's mailbox until the recipient deletes them and are outside our control.",
           "Facebook and other providers may retain data you gave them under their own policies; use Facebook's settings to disconnect LocalHands and manage Facebook data.",
         ],
       },

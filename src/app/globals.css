@@ -353,6 +353,50 @@ img {
   gap: 1rem;
 }
 
+.deletion-guide {
+  display: grid;
+  gap: 0.9rem;
+  margin-block: 0.25rem 1rem;
+  border-color: var(--cobalt);
+  background: var(--surface);
+  box-shadow: var(--shadow-soft);
+}
+
+.deletion-guide h2 {
+  margin: 0;
+  font-size: clamp(1.4rem, 2.6vw, 1.85rem);
+}
+
+.deletion-guide .kicker {
+  margin: 0;
+}
+
+.deletion-guide .btn {
+  justify-self: start;
+}
+
+.deletion-steps,
+.deletion-retention {
+  display: grid;
+  gap: 0.65rem;
+  padding-inline-start: 1.35rem;
+}
+
+.deletion-steps {
+  list-style: decimal;
+}
+
+.deletion-retention {
+  list-style: disc;
+}
+
+.deletion-guide li {
+  color: var(--ink);
+  line-height: 1.65;
+  padding-inline-start: 0.2rem;
+  overflow-wrap: anywhere;
+}
+
 .legal-section {
   padding: clamp(1.25rem, 3vw, 2rem);
   border: 1px solid var(--line);

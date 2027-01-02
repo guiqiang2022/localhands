@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 
 export interface LegalSection {
   heading: string;
@@ -19,6 +20,7 @@ export function LegalDocument({
   emailSubject,
   secondaryHref,
   secondaryLabel,
+  intro,
 }: {
   title: string;
   lead: string;
@@ -32,6 +34,7 @@ export function LegalDocument({
   emailSubject?: string;
   secondaryHref: string;
   secondaryLabel: string;
+  intro?: ReactNode;
 }) {
   const emailHref = `mailto:${contactEmail}?subject=${encodeURIComponent(
     emailSubject ?? "LocalHands privacy request",
@@ -44,9 +47,11 @@ export function LegalDocument({
         <h1 id="legal-title">{title}</h1>
         <p className="page-lead">{lead}</p>
         <p className="legal-updated">
-          {updatedLabel}: <time dateTime="2026-12-26">{updated}</time>
+          {updatedLabel}: <time dateTime="2027-01-02">{updated}</time>
         </p>
       </header>
+
+      {intro}
 
       <div className="legal-sections">
         {sections.map((section) => (
